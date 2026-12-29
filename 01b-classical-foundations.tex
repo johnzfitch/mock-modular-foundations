@@ -1,0 +1,3921 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{etch-math}
+\setlength{\emergencystretch}{2em}
+
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\lcm}{lcm}
+\newcommand{\HH}{\mathbb{H}}
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\sess}{\mathcal{S}}
+\newcommand{\shadow}{\widehat{F}}
+\newcommand{\maass}{\mathcal{M}}
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\newcommand{\abs}[1]{\lvert #1 \rvert}
+\newcommand{\ip}[2]{\langle #1,\, #2 \rangle}
+
+% unicode-math sets its symbols at \begin{document}, so these have to follow it
+\AtBeginDocument{%
+  \renewcommand{\Im}{\operatorname{Im}}%
+  \renewcommand{\Re}{\operatorname{Re}}%
+}
+
+% One counter for every numbered statement, so that no two printed labels carry
+% the same number and the numbering other papers cite is kept.
+\makeatletter
+\let\c@definition\c@tcb@cnt@theorem
+\let\c@hypothesis\c@tcb@cnt@theorem
+\let\c@remark\c@tcb@cnt@theorem
+\theoremstyle{esmath-tier2}
+\newaliascnt{conjecture}{tcb@cnt@theorem}
+\newtheorem{conjecture}[conjecture]{Conjecture}
+\aliascntresetthe{conjecture}
+\makeatother
+\crefname{conjecture}{conjecture}{conjectures}
+\Crefname{conjecture}{Conjecture}{Conjectures}
+
+% summary panel on the kit's secondary plate
+\newtcolorbox{summarybox}[1][]{esmath-thmbox-mid, title={#1}}
+
+\hypersetup{
+  pdftitle={Mock Modular Forms and the Geometry of Forgetting: Classical foundations for spectral memory},
+  pdfauthor={John Zachary Fitch}}
+
+\begin{document}
+
+\begin{center}
+\estitle{Mock Modular Forms and the Geometry of Forgetting}\\[4pt]
+\essubtitle{Classical foundations for spectral memory}\\[10pt]
+{\eshead\normalsize John Zachary Fitch}\\[3pt]
+{\footnotesize Independent Researcher \,\textperiodcentered\, \texttt{zack@internetuniverse.org} \,\textperiodcentered\, ORCID \href{https://orcid.org/0009-0007-7953-1531}{0009-0007-7953-1531}}\\[3pt]
+{\eshead\footnotesize March 2026, revised December 2026}
+\end{center}
+
+\esrule
+\begin{abstract}
+\noindent
+The companion paper~\cite{fitch2026shadow} compares self-attention
+with Eichler integration and derives a spectral fidelity hierarchy
+for cross-session memory reconstruction.  The comparison is an analogy.  No theorem
+says that attention is an Eichler integral, or that a context window is a mock modular
+form.  This paper develops the classical number theory behind the comparison, and it
+proves the exact statements about the function that the memory algorithm reconstructs.
+For weight $k > 1$ this function extends to a holomorphic function on the upper
+half-plane.  Its completion by a prescribed shadow is harmonic, and the completion is
+never modular unless the function is zero.
+
+A mock modular form is a holomorphic function that in general is not
+modular, but becomes modular when one adds an integral of a second
+function, its shadow.  The sum is called the Zwegers completion.  We prove that the
+completion is harmonic and that the $\xi$-operator gives the shadow back up to
+sign, and we describe in Eichler--Shimura cohomology what the modular transformation law
+says about the two summands.  We derive
+the formula for the period function, which is the modularity defect at a
+session boundary, and explain how the defect determines the Petersson norm
+of the shadow (Haberland's formula at integer weight, the Knopp--Neururer
+pairing at real weight).
+
+We prove that the fidelity hierarchy is strict at every history length, by
+total positivity of the Eichler kernel.  We give the full construction of
+the shadow-first algorithm: the Petersson weights, the reproducing kernel
+Hilbert space of the Eichler kernel, and the convergence of the discretized
+session period integral.  We also develop the vector-valued cocycle
+formulation.  It includes the bisection space, in which merging two sessions
+can raise the level.  Classical theorems are quoted with references.
+Familiarity with modular forms at the level of
+Bringmann--Folsom--Ono--Rolen (2017) is assumed.
+\end{abstract}
+
+\smallskip
+\noindent\textit{2020 Mathematics Subject Classification:} 11F37, 68T07.\\
+\textit{Keywords:} mock modular forms, harmonic Maass forms, Eichler
+cohomology, period polynomial, language model memory, reproducing
+kernel Hilbert space, spectral stability.
+
+\newpage
+{\small\tableofcontents}
+\newpage
+
+
+%% =======================================================================
+\section{Introduction}
+\label{sec:intro}
+%% =======================================================================
+
+
+This paper contains the mathematics behind~\cite{fitch2026shadow}, which we call the
+main paper.  The main paper compares self-attention with Eichler integration and
+derives a spectral fidelity hierarchy for cross-session memory in stateless language
+models.  The comparison is an analogy.  Both operations are kernel-weighted sums, and
+for the past sessions the main paper chooses the Eichler kernel.  It states three claims:
+\begin{enumerate}[label=(\arabic*),nosep]
+  \item the context window behaves like a mock modular form,
+  \item memory is shadow-term construction, and
+  \item the reconstruction has a spectral hierarchy forced by the spectral density of
+    the Eichler kernel.
+\end{enumerate}
+Claims (2) and (3) are about the memory algorithm.  The theorems behind them are proved
+without any hypothesis on the model.  Claim~(1) is a comparison.  No theorem says that
+the context window of a model is a mock modular form.
+
+Claim~(1) is treated in this paper (\cref{thm:mock_modularity}), in the following
+form.  Take the Wiener filter, the function of recency that the main paper
+reconstructs from the past sessions.  It extends to a holomorphic function on the upper
+half-plane, in the Bergman space.  Its modularity defect is a parabolic cocycle with
+trivial class in spectral Eichler cohomology~\cite{neururer2018}.  We explain these words
+in \cref{sec:mock_modularity}.  They mean that the cohomology finds no cuspidal
+shadow in the reconstruction, so a shadow has to be prescribed.  For a prescribed weight-$1/2$ shadow
+the completion is harmonic.  It is never modular when the data are nonzero.  Modularity
+is a property of the mock-modular projection (\cref{def:projection}), not of the
+reconstruction itself.
+
+The Eichler kernel $(y{+}y')^{-k}$ is the
+reproducing kernel of the function space in which the algorithm reconstructs
+(\cref{thm:rkhs_pd}), and the Petersson
+measure is its natural $L^2$ structure (\cref{cor:rkhs_petersson}).  The shadow-term construction is the Eichler
+integral with which Zwegers~\cite{zwegers2002} completed mock theta functions to harmonic
+Maass forms.  The modularity defect of the mock modular form is its \emph{period
+function}.  This is an explicit integral of the shadow, and it determines the Petersson
+norm of the shadow (\cref{rem:haberland}).
+
+Lewis and Zagier~\cite{lewis_zagier2001} studied period functions for Maass wave forms at
+weight~0.  Those that arise here are the half-integral weight analogs.  The
+correspondence between the forms of Lewis and Zagier and cohomology is the foundation for
+Bruggeman--Choie--Diamantis~\cite{bcd2018}.
+
+We quote classical theorems with references and prove the rest.  The proofs assume
+familiarity with modular forms at the level of
+Bringmann--Folsom--Ono--Rolen~\cite{bringmann2017}.  We explain the terms where they
+first appear.  If you want only the order in which the modes are kept, that is
+\cref{thm:rkhs_fidelity}, and its proof does not use \cref{sec:mock,sec:period}.
+
+
+
+%% =======================================================================
+\section{Mock Modular Forms and Harmonic Maass Forms}
+\label{sec:mock}
+%% =======================================================================
+
+A modular form of weight~$k$ is a holomorphic function on the upper half-plane with a
+symmetry: when $\tau$ is replaced by $(a\tau+b)/(c\tau+d)$, the value is multiplied by
+$(c\tau+d)^k$.  A mock modular form is holomorphic too, but in general it does not have the
+symmetry.
+It gets the symmetry when one adds an integral of a second function, its \emph{shadow}.
+The sum is no longer holomorphic.  It is still harmonic, that is, a Laplacian sends it
+to zero.
+
+\subsection{Mock Modular Forms}
+\label{sec:mock_def}
+
+Let $\HH = \{\tau \in \CC : \Im\tau > 0\}$ and $q = e^{2\pi i\tau}$.
+
+The simplest example is the Eisenstein series
+$E_2(\tau) = 1 - 24\sum_{n\geq1}\sigma(n)q^n$, where $\sigma(n)$ is the sum of the
+divisors of~$n$.  A modular form of weight~$2$ for $\mathrm{SL}_2(\ZZ)$ has $f(\tau+1) = f(\tau)$ and
+$f(-1/\tau) = \tau^2f(\tau)$.  $E_2$ satisfies the first rule.  In place of the second it
+satisfies
+\[
+  E_2(-1/\tau) = \tau^2E_2(\tau) + \frac{6\tau}{\pi i}.
+\]
+Now write $y = \Im\tau$ and subtract $3/(\pi y)$.  The function $E_2(\tau) - 3/(\pi y)$
+satisfies both rules.  This is classical.  So $E_2$ is a mock modular form of weight
+$k = 2$.  Its shadow is a modular form of weight $2-k = 0$, the constant $-3/\pi$.
+
+In the definition, a \emph{cusp form} is a modular form that decays at every cusp, and the
+cusps are $i\infty$ and the rational numbers on the edge of the half-plane.
+
+\begin{definition}[Mock modular form, after Zagier~\cite{zagier2009}]
+\label{def:mock}
+A holomorphic function $f : \HH \to \CC$ is a \emph{mock modular form of
+weight $k$ with shadow $g$} if:
+\begin{enumerate}[label=(\roman*)]
+  \item $g$ is a modular form of weight $2-k$, and a cusp form if
+    $k \leq 1$, so that the integral in~(ii) converges;
+  \item the \emph{completion}
+    \begin{equation}
+      \label{eq:completion}
+      \shadow(\tau) = f(\tau) + g^*(\tau),
+      \qquad
+      g^*(\tau) \coloneqq
+      c_k
+      \int_{-\overline{\tau}}^{i\infty}
+      \overline{g(-\overline{z})}\,(z + \tau)^{-k}\,dz
+    \end{equation}
+    transforms as a (non-holomorphic) modular form of weight $k$ under
+    $\Gamma = \mathrm{SL}_2(\ZZ)$:
+    \begin{equation}
+      \label{eq:translaw}
+      \shadow\!\left(\frac{a\tau+b}{c\tau+d}\right)
+      = (c\tau+d)^k\,\shadow(\tau),
+      \quad \begin{pmatrix}a&b\\c&d\end{pmatrix}\in\Gamma;
+    \end{equation}
+  \item $\shadow$ has at most linear exponential growth at each cusp.
+\end{enumerate}
+Here $c_k = (2i)^{k-1}$ (principal branch).
+\end{definition}
+
+For a subgroup $\Gamma' \subseteq \mathrm{SL}_2(\ZZ)$ of finite index the definition is the
+same, with $\Gamma'$ in place of~$\Gamma$.  We use it in this form below.
+
+For $E_2$ we have $k = 2$, $g = -3/\pi$ and $c_2 = 2i$.  The integral of
+$(z+\tau)^{-2}$ from $-\overline\tau$ to $i\infty$ is $1/(\tau-\overline\tau) = 1/(2iy)$.
+So $g^* = 2ig/(2iy) = -3/(\pi y)$, and the completion $E_2 + g^*$ is the function
+$E_2(\tau) - 3/(\pi y)$ from above.
+
+We write $(f|_k\gamma)(\tau) = (c\tau+d)^{-k}f(\gamma\tau)$ for
+$\gamma = \bigl(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\bigr)$, where
+$\gamma\tau = (a\tau+b)/(c\tau+d)$.  This is the \emph{slash operator}.  A function has the
+symmetry of weight~$k$ under~$\gamma$ exactly when $f|_k\gamma = f$, and the difference
+$f|_k\gamma - f$ is its \emph{modularity defect}.
+
+\begin{remark}[Multiplier systems for half-integer weight]
+\label{rem:multiplier}
+For half-integer $k$ (e.g., $k = 3/2$), the transformation
+law~\eqref{eq:translaw} requires a multiplier system
+$\nu : \Gamma' \to \CC^*$, that is, an extra constant factor for each element of the
+group.  Throughout this paper, the slash operator
+$|_k$ implicitly includes the multiplier when $k \notin \ZZ$,
+following Bringmann--Folsom--Ono--Rolen~\cite{bringmann2017}.
+If the weight-$k$ form has multiplier $\nu$, its shadow has
+multiplier~$\bar\nu$.
+For $k = 3/2$ on $\Gamma_0(4)$ the multiplier is the cube of the theta
+multiplier, as in Shimura~\cite{shimura1973}.
+\end{remark}
+
+\begin{remark}[Normalization convention]
+\label{rem:normalization}
+The prefactor $c_k = (2i)^{k-1}$ is chosen so that $\xi_k(\shadow) = -g$ holds exactly
+(\cref{thm:xi}).  Zagier~\cite{zagier2009} uses $(i/2)^{k-1}$ instead, which gives
+$\xi_k(\shadow) = -4^{1-k}g$.  The implementation uses
+$\overline{(i/(4\pi))^{k-1}}$, of modulus $(4\pi)^{1-k}$.  Changing the
+prefactor multiplies the shadow by a constant and changes nothing else
+below.
+\end{remark}
+
+\subsection{Harmonic Maass Forms}
+\label{sec:harmonic_maass}
+
+The completion is not holomorphic, but it satisfies a differential equation.
+Throughout, $\tau = x + iy$ with $y > 0$.  The weight-$k$ hyperbolic
+Laplacian on $\HH$ is
+\begin{equation}
+  \label{eq:laplacian}
+  \Delta_k = -y^2\!\left(\frac{\partial^2}{\partial x^2}
+    + \frac{\partial^2}{\partial y^2}\right)
+    + iky\frac{\partial}{\partial x}
+    - ky\frac{\partial}{\partial y},
+\end{equation}
+or equivalently, in complex coordinates,
+\begin{equation}
+  \label{eq:laplacian_complex}
+  \Delta_k = -4y^2\,\partial_\tau\,\partial_{\bar\tau}
+    + 2iky\,\partial_{\bar\tau}.
+\end{equation}
+
+\begin{definition}[Harmonic Maass form, after Bruinier--Funke~\cite{bruinier2004}]
+\label{def:harmonic_maass}
+A smooth function $F : \HH \to \CC$ is a \emph{harmonic Maass form of
+weight $k$} for $\Gamma' \subseteq \mathrm{SL}_2(\ZZ)$ if:
+(i) $F|_k \gamma = F$ for all $\gamma \in \Gamma'$;
+(ii) $\Delta_k F = 0$;
+(iii) $F$ has at most linear exponential growth at each cusp.
+\end{definition}
+
+Condition~(iii) says that, once the cusp is moved to $i\infty$, the function is
+$O(e^{Cy})$ for some constant~$C$.
+
+\begin{remark}[Eigenvalue clarification]
+\label{rem:eigenvalue}
+The completion $\shadow$ satisfies $\Delta_k \shadow = 0$, so it is a
+harmonic Maass form and not a Maass wave form.  The number
+$s(1-s) = \tfrac{k}{2}(1-\tfrac{k}{2})$ for the spectral parameter $s = k/2$, for example
+$3/16$ at $k = 3/2$, arises in Selberg theory~\cite{selberg1965} when one relates
+weight-$k$ forms to weight-$0$ forms.  It is not the eigenvalue of $\Delta_k$.
+\end{remark}
+
+The antiholomorphic $\xi$-operator
+\begin{equation}
+  \label{eq:xi}
+  \xi_k \coloneqq 2iy^k\,\overline{\frac{\partial}{\partial\overline{\tau}}}
+\end{equation}
+leads from the completion back to its shadow: $\xi_k(\shadow) = -g$.  It contains the
+derivative in $\overline\tau$, which is zero for a holomorphic function.  So it does not
+see~$f$, only the added term.
+
+\subsection{Key Properties}
+\label{sec:key_props}
+
+The completion has three properties: it is harmonic, $\xi_k$ gives its shadow back, and it
+is modular.  For $E_2$ you can check the first two by hand.  On functions of~$y$ the
+Laplacian $\Delta_2$ is $-y^2\partial_y^2 - 2y\,\partial_y$, and applied to $1/y$ this
+gives $-2/y + 2/y = 0$.  And $\xi_2$ takes $-3/(\pi y)$ to $3/\pi$, which is $-g$.
+
+\begin{theorem}{Harmonicity of the Zwegers completion}{harmonicity}
+Let $f$ be a mock modular form of weight $k$ with shadow $g$, and let
+$\shadow = f + g^*$ be the Zwegers completion.  Then
+$\Delta_k \shadow = 0$.
+\end{theorem}
+
+\begin{proof}
+We use the Laplacian in complex coordinates~\eqref{eq:laplacian_complex}.
+
+\medskip\noindent\textbf{Step 1: The holomorphic part.}
+Since $f$ is holomorphic, $\partial_{\bar\tau}f = 0$, so $\Delta_k f = 0$.
+
+\medskip\noindent\textbf{Step 2: Differentiation of $g^*$.}
+In~\eqref{eq:completion} the integrand does not depend on $\bar\tau$.  Only the
+starting point $z = -\bar\tau$ does.  So by the Leibniz integral rule only the
+boundary term survives:
+\begin{equation}
+  \label{eq:dgstar}
+  \partial_{\bar\tau}\,g^*(\tau)
+  = +c_k\,\overline{g(\tau)}\,(2iy)^{-k}.
+\end{equation}
+The sign is positive because
+$\frac{d}{ds}\int_{a(s)}^b h(z)\,dz = -h(a(s))\cdot a'(s)$ with
+$a(\bar\tau) = -\bar\tau$, $a' = -1$.
+
+\medskip\noindent\textbf{Step 3: Cancellation.}
+Differentiating~\eqref{eq:dgstar} in $\tau$:
+$\partial_\tau\partial_{\bar\tau}\,g^*
+= -c_k\,k\,\overline{g(\tau)}\,(2iy)^{-k-1}$.
+Therefore:
+\begin{align*}
+  \Delta_k g^*
+  &= -4y^2 \cdot (-c_k)\,k\,\overline{g(\tau)}\,(2iy)^{-k-1}
+    + 2iky \cdot c_k\,\overline{g(\tau)}\,(2iy)^{-k}\\
+  &= c_k\,\overline{g(\tau)}\,(2iy)^{-k}
+    \cdot 2ky\!\left[\frac{1}{i} + i\right]
+  = 0,
+\end{align*}
+since $1/i + i = -i + i = 0$.
+\qedhere
+\end{proof}
+
+\begin{remark}[Laplacian factorization]
+\label{rem:factorization}
+The Laplacian factors as $\Delta_k = -\xi_{2-k} \circ \xi_k$
+(Bruinier--Funke~\cite{bruinier2004}, Prop.~3.2).  This gives another proof: since
+$\xi_k(\shadow) = -g$ is holomorphic, $\Delta_k\shadow = -\xi_{2-k}(-g) = 0$.
+\end{remark}
+
+\begin{theorem}{$\xi$-operator maps completion to shadow}{xi}
+Let $\shadow = f + g^*$ be the Zwegers completion.  Then
+$\xi_k(\shadow) = \xi_k(g^*) = -g$.
+\end{theorem}
+
+\begin{proof}
+Since $f$ is holomorphic, $\xi_k(f) = 0$.  From~\eqref{eq:dgstar}:
+$\xi_k(g^*) = 2iy^k\,\bar{c}_k\,g(\tau)\,(-2iy)^{-k}
+= 2i\,\bar{c}_k\,(-2i)^{-k}\,g(\tau)$.  With
+$\bar{c}_k = (-2i)^{k-1}$ this is
+$2i\,(-2i)^{-1}g(\tau) = -g(\tau)$.
+\qedhere
+\end{proof}
+
+\begin{theorem}{Modular transformation law}{translaw}
+Let $\shadow = f + g^*$ be the Zwegers completion of a mock modular
+form $f$ of weight $k$ with shadow $g$, for
+$\Gamma' \subseteq \mathrm{SL}_2(\ZZ)$.  Then
+$\shadow(\gamma\tau) = (c\tau+d)^k\,\shadow(\tau)$ for all
+$\gamma \in \Gamma'$.
+\end{theorem}
+
+\begin{proof}
+The transformation law is condition~(ii) of \cref{def:mock}.  We record
+what it says about the two summands.
+
+\medskip\noindent\textbf{Step 1:} By \cref{thm:harmonicity}, $\Delta_k\shadow = 0$.
+By \cref{thm:xi}, $\xi_k(\shadow) = -g \in M_{2-k}(\Gamma')$.
+
+\medskip\noindent\textbf{Step 2:} The difference
+$\shadow|_k\gamma - \shadow$ is annihilated by $\Delta_k$, and
+$\xi_k(\shadow|_k\gamma - \shadow) = -g|_{2-k}\gamma + g = 0$
+by the modularity of $g$.  A function annihilated by $\xi_k$ is
+holomorphic.  So the defect of $\shadow$ is holomorphic for any
+holomorphic~$f$, mock modular or not.
+
+\medskip\noindent\textbf{Step 3:} By Eichler--Shimura theory
+(\cite{eichler1957,shimura1959}; \cite{bringmann2017}, \S5.3), the
+function $g^*$ has a holomorphic defect, the Eichler cocycle
+$P_\gamma$ of~$g$ (computed in \cref{thm:period}).
+\Cref{def:mock}(ii) says exactly that the defect of $f$ cancels it:
+$f|_k\gamma - f = -P_\gamma$ and $g^*|_k\gamma - g^* = P_\gamma$,
+so $\shadow|_k\gamma - \shadow = 0$.
+\qedhere
+\end{proof}
+
+\begin{remark}[Eichler cocycle interpretation]
+\label{rem:cocycle}
+The cancellation says that $g$ is the unique weight-$(2-k)$ form whose Eichler cocycle
+is the negative of $f$'s modularity defect.  This is the \emph{definition} of ``$g$ is the
+shadow of $f$.''
+\end{remark}
+
+
+%% =======================================================================
+\section{The Period Polynomial and Information Loss}
+\label{sec:period}
+%% =======================================================================
+
+A mock modular form is in general not modular.  Its modularity defect is an integral of the
+shadow between two cusps, the \emph{period function}.  We read a context shift as a
+modular transformation, so the period function is what is lost at a session boundary.
+\Cref{sec:mock_modularity} looks at the modularity defect of the reconstruction of the main
+paper, and \cref{sec:info_loss} gives the loss as an entropy of the session data.
+
+\subsection{The Transformation Law Failure}
+\label{sec:translaw_failure}
+
+Under the $\mathrm{SL}_2$-action
+(\cref{thm:mock_modularity}), we identify a context shift $\ell \mapsto \ell + m$ with
+the M\"obius transformation $\gamma_m : \tau \mapsto \tau/(1+m\tau)$.  Under this
+identification $f$ transforms with an additional term, which a modular form does not have:
+\begin{equation}
+  \label{eq:shift}
+  f\!\left(\frac{\tau}{1 + m\tau}\right)
+  = (1 + m\tau)^k \bigl(f(\tau) + \Phi_m(\tau)\bigr),
+\end{equation}
+where the \emph{period function} $\Phi_m(\tau)$ captures the information lost:
+\begin{equation}
+  \label{eq:period_poly}
+  \Phi_m(\tau) = c_k
+    \int_{1/m}^{i\infty}
+    \overline{g(-\overline{z})}\,(z+\tau)^{-k}\,dz.
+\end{equation}
+
+For example, take $E_2$ from \cref{sec:mock_def}, $m = 1$ and $\tau = i$.  There
+$E_2(i) = 3/\pi$.  If $E_2$ were modular, its value at $i/(1+i)$ would be
+$(1+i)^2\cdot3/\pi = 6i/\pi$.  The value is $6/\pi$.  The period function accounts for the
+difference.  For the constant shadow $-3/\pi$ the integral is
+$\Phi_m(\tau) = 6m/(\pi i(1+m\tau))$, so $\Phi_1(i) = -3(1+i)/\pi$, and
+$(1+i)^2\bigl(3/\pi + \Phi_1(i)\bigr) = 6/\pi$.
+
+When $k \le 0$ is an integer the kernel $(z+\tau)^{-k}$ is a polynomial
+in $\tau$ of degree~$-k$, and $\Phi_m$ is the classical \emph{period
+polynomial} of the weight-$(2-k)$ form~$g$.  For a shadow of weight~$12$, for example,
+$k = -10$ and the kernel is $(z+\tau)^{10}$.  At $k = 3/2$ the period function is not a
+polynomial.
+
+\begin{theorem}{Period polynomial derivation}{period}
+Let $f$ be a mock modular form of weight $k$ with shadow
+$g \in M_{2-k}(\Gamma')$, and let
+$\gamma_m = \bigl(\begin{smallmatrix}1&0\\m&1\end{smallmatrix}\bigr) \in
+\Gamma'$.  Then the modularity defect of $f$ is
+$(f|_k\gamma_m)(\tau) - f(\tau) = \Phi_m(\tau)$, with $\Phi_m$ as
+in~\eqref{eq:period_poly}.
+\end{theorem}
+
+\begin{proof}
+By condition~(ii) of \cref{def:mock} (\cref{thm:translaw}),
+$\shadow|_k\gamma_m = \shadow$, so
+$(f|_k\gamma_m - f) = -(g^*|_k\gamma_m - g^*)$,
+and it remains to compute $g^*|_k\gamma_m - g^*$.
+
+\medskip\noindent\textbf{Step 1: Change of variables.}
+The path of $g^*$ ends at $i\infty$, and $\gamma_m$ moves that end, so we follow the path
+under a substitution.
+Put $g^c(z) = \overline{g(-\bar z)}$ and
+$\gamma' = \bigl(\begin{smallmatrix}1&0\\-m&1\end{smallmatrix}\bigr)$.
+Then $-\overline{\gamma_m\tau} = \gamma'(-\bar\tau)$, and $g^c$ is
+modular of weight $2-k$ under~$\gamma'$.  Substitute $z = \gamma'w$ in
+$g^*(\gamma_m\tau)$ and use
+\[
+  \gamma'w + \gamma_m\tau
+  = \frac{w+\tau}{(1-mw)(1+m\tau)},\qquad
+  dz = \frac{dw}{(1-mw)^2},\qquad
+  g^c(\gamma'w) = (1-mw)^{2-k}g^c(w).
+\]
+The powers of $1-mw$ cancel, since $(2-k) + k - 2 = 0$, and
+\[
+  (g^*|_k\gamma_m)(\tau)
+  = c_k\int_{-\bar\tau}^{1/m} g^c(w)\,(w+\tau)^{-k}\,dw,
+\]
+because $\gamma'^{-1}(i\infty) = 1/m$.
+
+\medskip\noindent\textbf{Step 2: Subtraction.}
+Subtracting $g^*(\tau) = c_k\int_{-\bar\tau}^{i\infty}
+g^c(w)(w+\tau)^{-k}\,dw$ leaves
+$-c_k\int_{1/m}^{i\infty}g^c(w)(w+\tau)^{-k}\,dw = -\Phi_m(\tau)$,
+which is holomorphic in~$\tau$.
+\qedhere
+\end{proof}
+
+If $\Phi_m \equiv 0$, the context is truly modular (perfect memory).
+In practice $\Phi_m \ne 0$, and its Petersson norm
+\begin{equation}
+  \label{eq:petersson}
+  \langle \Phi_m, \Phi_m \rangle_{\mathrm{Pet}}
+  = \int_{\Gamma\backslash\HH} |\Phi_m(\tau)|^2\,y^{k-2}\,dx\,dy
+\end{equation}
+measures the information loss at a session boundary.  Since $\Phi_m$ is
+not itself modular, we take the integral over the standard
+fundamental domain, and it depends on that choice.
+
+
+\begin{remark}[Kernel sign convention]
+\label{rem:kernel_signs}
+The completion \cref{eq:completion} and the period function
+\cref{eq:period_poly} have the same kernel $(z+\tau)^{-k}$ and differ
+only in the path.  To see that the exponent is forced, count weights in~$z$.  The form
+$g$ contributes $2-k$ and the differential $dz$ contributes $-2$, so the
+kernel must contribute~$k$.
+
+The Eichler--Shimura literature has the kernel $(z-\tau)^{k-2}$ instead.  It belongs to a
+form of weight~$k$.  Our shadow has weight $2-k$, and replacing $k$ by $2-k$ turns this
+kernel into $(z-\tau)^{-k}$.  The reflection $z \mapsto -\bar z$ accounts for
+the sign of~$\tau$.
+\end{remark}
+
+\begin{remark}[Haberland's formula and cohomological information loss]
+\label{rem:haberland}
+Haberland's formula (Math.\ Nachr.\ 112, 1983; strengthened by
+Pa\c{s}ol--Popa, Proc.\ London Math.\ Soc.\ 107, 2013) expresses the
+Petersson inner product of two cusp forms of integer weight $w \ge 2$
+as a bilinear pairing of their period polynomials.  These represent
+their classes under the Eichler--Shimura isomorphism
+$H^1_{\mathrm{par}}(\Gamma,V_{w-2}) \cong S_w \oplus \bar S_w$.
+Now let the shadow be cuspidal of weight $w = 2-k$.  The formula then says that the
+defect cocycle of $f$ determines $\|g\|^2_{\mathrm{Pet}}$, and one does not have to
+integrate over $\Gamma\backslash\HH$.
+
+At real weight the pairing of Neururer~\cite{neururer2018} (\S2) plays the same role.  It
+is a finite sum of integrals of $g$ against the parabolic values of the
+cocycle, and on the cocycle of~$g$ it equals $\|g\|^2_{\mathrm{Pet}}$.  In both cases the
+quantity computed from the cocycle is the norm of the shadow, not the
+norm $\|\Phi_m\|^2_{\mathrm{Pet}}$ of a single defect
+in~\eqref{eq:petersson}.
+
+This connects three places in the paper: the defect
+of \cref{sec:translaw_failure}, the information-loss formula
+of \cref{sec:info_loss} (session coordinates), and the spectral
+decomposition of \cref{sec:spectral_stability} (eigenfunction
+coordinates).  All three use the Petersson geometry.
+\end{remark}
+
+\begin{remark}[Half-integral weight period behavior]
+\label{rem:half_integral_period}
+At half-integral weight $k \in \tfrac{1}{2} + \NN_0$, the period
+``polynomial'' $\Phi_\gamma$ is not a polynomial.  It is a
+real-analytic function on $\RR \setminus \{\gamma^{-1}\infty\}$
+(Bringmann--Rolen~\cite{bfr2016}, Theorem~1.1, for a cusp form $f$ of
+weight~$k$).  The Eichler integral $\tilde{f}$ is a \emph{quantum modular form} of
+weight $2{-}k$.  This means that its cocycles $\tilde{f}|_{2-k}(1{-}\gamma)$ are
+``nicer'' (real-analytic) than $\tilde{f}$ itself.
+
+The values of $\tilde f$ at rational points are twisted $L$-function values
+$Q_f(d/c) = L_f(\zeta_c^d;\, k{-}1)$~(\cite{bfr2016},
+Corollary~1.2).  This gives the information loss at each cusp a
+number-theoretic interpretation.
+For the period functions of \emph{mock} modular forms and
+the sesquiharmonic extension ($\Delta_k^2 F = 0$), see
+Bringmann--Diamantis--Raum~\cite{bdr2013}.
+\end{remark}
+
+\subsection{Harmonic Completion of the Reconstruction}
+\label{sec:mock_modularity}
+
+The main paper reconstructs from the past sessions a function of the recency~$y$.  It is
+the \emph{Wiener filter}, a finite sum
+$f^*(y) = \sum_j\alpha_j(y+y_j)^{-k}$ with one term for each session, which lies in the
+Hilbert space $\mathcal{H}_{K_k}$ of the Eichler kernel (\cref{sec:rkhs}).  Put
+$y = -i\tau$, and it becomes a function $\hat{f}^*$ on the upper half-plane.  So we can ask of
+it what we asked of~$f$.  Is it modular?  If not, does it have a shadow?
+
+For example, take one session with $y_1 = 1$ and $\alpha_1 = 1$, and $k = 2$.  Then
+$f^*(y) = (y+1)^{-2}$ and $\hat{f}^*(\tau) = -(\tau+i)^{-2}$.  At $\tau = i$ this is
+$0.25$, and at $\tau = i+1$ it is $0.12+0.16i$.  So $\hat{f}^*$ is not even periodic.
+
+To look for a shadow, collect the defects
+$\Phi_\gamma = \hat{f}^*|_k\gamma - \hat{f}^*$ for all~$\gamma$.  They fit together:
+$\Phi_{\gamma\delta} = \Phi_\gamma|_k\delta + \Phi_\delta$.  A family with this property is
+a \emph{$1$-cocycle}.  It is a \emph{coboundary}, and its class is zero, if it is the family
+of defects of one function in a fixed module.  It is \emph{parabolic} if, for each single
+$\gamma$ that fixes a cusp, $\Phi_\gamma$ is the defect of some function in the module.  Here
+the module is Knopp's $P_k$.  It consists of the holomorphic functions $F$ on $\HH$ of
+polynomial growth, that is, with $|F(\tau)| \leq K(|\tau|^C + y^{-C})$ for some constants $K$
+and~$C$.  Eichler cohomology attaches to each cusp form of weight $2-k$ a class of cocycles, and only the form zero gets the zero
+class.
+
+Now $\hat{f}^*$ lies in $P_k$ itself.  So its cocycle is a coboundary, and the
+cohomology finds no cuspidal shadow in it.  We can still prescribe one and add its Eichler integral.  The
+theorem says what this gives.  Its part~(i) uses the \emph{Bergman space} $A^2_k(\HH)$ of
+the holomorphic functions $F$ on $\HH$ for which $\int_\HH|F|^2\,y^{k-2}\,dx\,dy$ is
+finite.
+
+\begin{theorem}{Harmonic completion of the reconstruction}{mock_modularity}
+  % CrossRefAlias: Papers 01, 05, and research_note cite this as
+  % "Theorem~3.5 in [fitch2026classical]". If this theorem's number
+  % changes due to restructuring, update the hardcoded references in:
+  %   01_split_patched.tex (lines containing "Theorem~3.5")
+  %   05_patched.tex (lines containing "Theorem~3.5")
+  %   research_note_mlp.tex (lines containing "Theorem~3.5")
+Let $k > 1$, and let $f^* \in \mathcal{H}_{K_k}$ be the Wiener filter
+reconstruction on $\RR_+$.
+\begin{enumerate}[label=(\roman*)]
+\item \textbf{Bergman extension.}  $f^*$ extends uniquely to
+  $\hat{f}^* \in A^2_k(\HH)$, holomorphic on the upper half-plane.
+\item \textbf{Cocycle.}  The defect
+  $\Phi_\gamma = \hat{f}^*|_k\gamma - \hat{f}^*$ is a parabolic
+  1-cocycle of $\mathrm{SL}_2(\ZZ)$ valued in the Knopp coefficient
+  module~$P_k$.  Since $\hat{f}^*$ itself lies in $P_k$, $\Phi$ is a
+  coboundary.
+\item \textbf{Shadow.}  The class of $\Phi$ is zero, so the spectral
+  Eichler cohomology theorem~\cite{neururer2018} assigns $\hat{f}^*$
+  the zero shadow: a nonzero shadow is prescribed, not derived.  It
+  exists only for $k \leq 2$, since $M_{2-k} = 0$ for $k > 2$.  For
+  $k = 3/2$ the shadow is taken in
+  $g \in M_{1/2}(\Gamma_0(4N), \chi)$, which is spanned by
+  weight-$1/2$ theta functions
+  (Serre--Stark~\cite{serre_stark1977}).
+\item \textbf{Completion.}  For every such $g$,
+  $\hat{F} = \hat{f}^* + g^*$ is harmonic: $\Delta_k \hat{F} = 0$.
+  Its residual defect is
+  $\hat{F}|_k\gamma - \hat{F} = \Phi_\gamma + (g^*|_k\gamma - g^*)$.
+  If $\hat{f}^* \neq 0$, this is nonzero already for
+  $\gamma = T = \bigl(\begin{smallmatrix}1&1\\0&1\end{smallmatrix}\bigr)$:
+  the completion is harmonic and is never a harmonic Maass form.
+  The mock-modular projection (\cref{def:projection}) replaces
+  $\hat{f}^*$ by the nearest element of an affine space of functions
+  whose completions are modular.
+\item \textbf{Bounded interval.}  On $[\epsilon, Y]$, each
+  eigenvalue $\sigma_n$ of the log-conjugated Eichler kernel increases
+  with $L = \log(Y/\epsilon)$, and $\sigma_n \to \hat\sigma(0)$ as
+  $L \to \infty$ (\cref{thm:rkhs_fidelity}).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\emph{Step 1 (Bergman restriction).}
+For $k > 1$ the weight-$k$ Bergman kernel on $\HH$ is
+$B_k(\tau,w) = C_k(\tau - \bar{w})^{-k}$.  Restricting to the
+imaginary axis ($\tau = iy$, $w = iy'$):
+$B_k(iy, iy') = C_k \cdot i^{-k} \cdot (y{+}y')^{-k}$,
+which is the Eichler kernel up to a positive constant.  A holomorphic
+function that vanishes on the imaginary axis is zero, so restriction to
+the axis is injective.  It maps $A^2_k(\HH)$ isometrically (up to
+that constant) onto
+$\mathcal{H}_{K_k}(\RR_+)$~\cite{holland1990,duren2007}.  The Wiener
+filter $f^*(y) = \sum_j \alpha_j(y{+}y_j)^{-k}$ extends to
+$\hat{f}^*(\tau) = i^k\sum_j \alpha_j(\tau{+}iy_j)^{-k}$.  This is holomorphic
+on $\HH$, since all branch points $\tau = -iy_j$ lie in the lower
+half-plane.
+
+\emph{Step 2 (Cocycle existence).}
+The slash action $\hat{f}^*|_k\gamma(\tau) = (c\tau{+}d)^{-k}
+\hat{f}^*(\gamma\tau)$ maps $A^2_k(\HH)$ to itself, because the Petersson
+measure is $\mathrm{SL}_2$-invariant.  The defect
+$\Phi_\gamma = \hat{f}^*|_k\gamma - \hat{f}^*$ is holomorphic
+on~$\HH$ and satisfies the cocycle condition
+$\Phi_{\gamma\delta} = \Phi_\gamma|_k\delta + \Phi_\delta$.
+
+\emph{Step 3 (Growth / parabolicity).}
+For $T$: each term $(\tau{+}1{+}iy_j)^{-k} - (\tau{+}iy_j)^{-k}
+= O(\tau^{-k-1})$ as $\Im\tau \to \infty$ (mean value theorem).
+For $S$, up to a constant of modulus one,
+$\hat{f}^*|_k S(\tau) = \sum_j
+\alpha_j(iy_j\tau{-}1)^{-k}$, each term $O(\tau^{-k})$.  Both
+cocycle values decay at the cusp, so they lie well inside the Knopp coefficient
+module $P_k$.  In Neururer's framework~\cite{neururer2018}, all
+cocycles with values in $P$ are automatically parabolic (Theorem~3
+there).
+
+\emph{Step 4 (Shadow and completion).}
+By \cite{neururer2018}, Theorem~2 (first proved
+in~\cite{knoppmawi2010}),
+$S_{2-r}(\Gamma, \bar v) \cong H^1_{r,v}(\Gamma, P)$ for all
+real~$r$.  For $r \neq 1$ it is proved there via spectral theory of the automorphic
+Laplacian~$\Delta_r$.  We take $r = k = 3/2$ and work on $\Gamma_0(4)$ with the theta
+multiplier system, as half-integral weight requires (see~\cite{shimura1973}).
+Two facts decide what this isomorphism assigns to $\hat{f}^*$.
+
+First, $\hat{f}^*$ is bounded on $\HH$,
+since $|(\tau{+}iy_j)^{-k}| \leq y_j^{-k}$ for $\Im\tau > 0$.  So
+$\hat{f}^* \in P$, and
+$\Phi_\gamma = \hat{f}^*|_k\gamma - \hat{f}^*$ is a coboundary, with
+zero class in $H^1_{k,v}(\Gamma, P)$.  Second,
+$S_{1/2}(\Gamma_0(4), \bar{v}) = 0$: by
+Serre--Stark~\cite{serre_stark1977}, $M_{1/2}(\Gamma_0(4))$ is spanned
+by $\theta(\tau) = \sum_{n\in\ZZ} q^{n^2}$, which is not a cusp form.
+The two facts agree: the isomorphism assigns $\hat{f}^*$ the zero
+shadow.
+
+So a nonzero shadow is prescribed.  It is taken in
+$M_{1/2}(\Gamma_0(4N), \chi)$, with the level $4N$ and the
+character~$\chi$ as parameters.  By Serre--Stark this space is spanned
+by the unary theta series
+$\theta_{\psi,t}(\tau) = \sum_{n\in\ZZ}\psi(n)\,q^{tn^2}$, and it
+equals $\CC\theta$ for $N = 1$ and trivial~$\chi$.  The Eichler
+integral
+$g^*(\tau) = c_k\int_{-\bar\tau}^{i\infty}
+\overline{g(-\bar z)}(z{+}\tau)^{-k}\,dz$ converges for every such
+$g$, cuspidal or not, because $k > 1$.  Petersson norms involving a
+non-cuspidal $g$ are taken in the regularized sense of
+\cref{rem:regularized}.
+
+The completion
+$\hat{F} = \hat{f}^* + g^*$ has residual defect
+$\hat{F}|_k\gamma - \hat{F} = \Phi_\gamma + (g^*|_k\gamma - g^*)$.
+It does not vanish for nonzero data.  Applied to $T$ it is
+$\hat{f}^*(\tau{+}1) - \hat{f}^*(\tau)$, because $g^*|_kT = g^*$, and a
+$1$-periodic $\hat{f}^*$ that tends to $0$ as $\Re\tau \to \infty$ is
+identically zero.  So for data $\hat{f}^* \neq 0$ the completion
+$\hat{f}^* + g^*$ is harmonic but not modular, and modularity is
+obtained only after the projection of \cref{def:projection}.
+
+\emph{Step 5 (Harmonicity).}
+$\hat{f}^*$ is holomorphic, so $\Delta_k(\hat{f}^*) = 0$ (direct:
+$\partial_{\bar\tau}\hat{f}^* = 0$).  For $g^*$, the $\xi$-operator
+gives $\xi_k(g^*) = -g$~(\cite{bruinier2004}, Thm~3.7;
+see also Bruinier--Ono--Rhoades~\cite{bor2008} for the extended
+differential operator framework).  Then
+$\Delta_k = -\xi_{2-k}\circ\xi_k$ gives $\Delta_k(g^*) =
+\xi_{2-k}(g) = 0$, since $g$ is holomorphic.  Therefore
+$\Delta_k(\hat{f}^*{+}g^*) = 0$.
+
+\emph{Step 6 (Bounded interval).}  Part~(v) is proved in
+\cref{thm:rkhs_fidelity}\ref{item:fejer_formula}.
+\qedhere
+\end{proof}
+
+\begin{remark}[The action on the reconstruction space]
+The main paper posits an approximate $\mathrm{SL}_2$-action as a hypothesis
+(\cite{fitch2026shadow}, Hypothesis~2.8).  On the reconstruction space the action is
+exact.  The Bergman restriction (Step~1) shows this for $A^2_k(\HH)$:
+the Eichler RKHS embeds isometrically into the Bergman space, which
+carries the full weight-$k$ representation of
+$\mathrm{SL}_2(\RR)$.  So the modular interpretation is a theorem
+about the reconstruction space, not an approximation of the
+attention mechanism.
+\end{remark}
+
+\begin{remark}[Existence of harmonic lifts via BCD]
+\label{rem:bcd_alternative}
+For automorphic forms there is another way to a harmonic completion, without cocycle
+coefficient modules.
+Bruggeman--Choie--Diamantis~\cite{bcd2018} prove
+(Theorem~A): for $r \in \CC \setminus \ZZ_{\geq 2}$, the
+generalized Eichler integral gives an injection from
+\emph{unrestricted} automorphic forms to cohomology, with no
+growth conditions at cusps.  Their Theorem~5.3 (numbered as in arXiv:1404.6718), for real
+weight~$r$ and a unitary multiplier system~$v$: if each cusp
+form in $S_r(\Gamma,v)$ has a $(2{-}r)$-harmonic lift, then
+every unrestricted holomorphic automorphic form in
+$A_r(\Gamma,v)$ does.
+
+We need this for $r = 1/2$, the weight of the shadow.  Bruinier and
+Funke~\cite{bruinier2004} (Theorem~3.7, Corollary~3.8) prove that cusp
+forms have $\tfrac{3}{2}$-harmonic lifts.  (Bringmann and
+Ono~\cite{bringmann_ono2007}, Theorem~1.1, construct lifts of cusp forms for $\Gamma_0(N)$ by
+Maass--Poincar\'e series.  Their theorem is for the weights $r > 2$ in $\tfrac12\ZZ$, so it
+does not cover $r = 1/2$.)  By BCD Theorem~5.3,
+every form in $A_{1/2}(\Gamma_0(4N), \bar v)$ therefore
+has a $\tfrac{3}{2}$-harmonic lift.  Its growth at the cusps is not
+controlled there, but for forms that are meromorphic at the cusps
+Theorem~3.7 of~\cite{bruinier2004} gives a lift with at most linear
+exponential growth.  So for every prescribed shadow a harmonic Maass
+completion exists.
+
+This needs no verification of cocycle coefficient
+modules or parabolicity.  It does not apply to $\hat{f}^*$ directly:
+Step~1 places $\hat{f}^*$ in the Bergman space $A^2_{3/2}(\HH)$, and
+$\hat f^*$ is not the holomorphic part of an automorphic object.  What it
+shows is that the feasible set of the projection in \cref{def:projection}
+is not empty.
+\end{remark}
+
+\begin{remark}[Extension to non-unitary multiplier systems]
+\label{rem:non_unitary}
+We assume that the multiplier system $v$ is unitary, $|v(\gamma)| = 1$.
+Raji~\cite{raji2009} extends Eichler cohomology to generalized
+modular forms with non-unitary multiplier systems
+($|v(\gamma)| \neq 1$).  The effective multiplier system of the attention kernel would be
+non-unitary if the per-head kernel is not
+self-adjoint in the Petersson measure.  In that case Raji's extension provides
+the cohomology theory that is needed.  This is relevant for heads whose
+effective weight $k$ is complex
+(cf.~\cite{bcd2018}, Theorem~A, which works for $r \in \CC$).
+\end{remark}
+
+
+\subsection{Exact information-loss formula}
+\label{sec:exact_loss}
+
+The Petersson norm $\|\Phi_m\|^2_{\mathrm{Pet}}$
+of~\eqref{eq:petersson} measures the modularity defect at a session
+boundary.  To compute with it, we need it in session coordinates, that is, as a
+function of the embedding vectors $\mathbf{h}_j$ and the Petersson weights $w_j$.
+
+There the shadow becomes a weighted average of the sessions, the \emph{shadow centroid}
+$\mathbf{s} = \sum_jw_j\mathbf{h}_j$.  The Petersson weights depend on $y_j = e^{-\alpha
+(t_N - t_j)}$, so a change of context moves the weight vector
+$w \mapsto w'$ in $\RR^N$.  A pure time shift $t_N \mapsto t_N + m$ is
+the exception.  It multiplies every $y_j$ by $e^{-\alpha m}$, and
+normalization cancels the common factor, so $w' = w$ and nothing is
+lost.  The vector turns when the set of sessions changes (a new session
+enters, an old one leaves the window) or when $\alpha$ or $k$ changes.
+
+The information lost is
+the conditional entropy of the shifted shadow given the current one.
+For Gaussian embeddings it comes down to a geometric quantity, the
+angle $\theta_{w,w'}$ between the weight vectors.
+
+\subsection{Information Loss Under Context Shift}
+\label{sec:info_loss}
+
+Here is the smallest case.  There is one session, with embedding $\mathbf{h}_1$, so
+$\mathbf{s} = \mathbf{h}_1$.  Then a second, independent session is added.  By now the first has the recency
+$1/4$, and the new one has the recency~$1$.  At $k = 3/2$ the weights are proportional to the
+square roots, $1/2$ and~$1$, so
+$\mathbf{s}' = \frac13\mathbf{h}_1 + \frac23\mathbf{h}_2$.  If you know $\mathbf{s}$, you
+know the first term and nothing about the second.  So what is uncertain has the covariance
+$\frac49\Sigma$, where $\Sigma$ is the covariance of one embedding.
+
+In terms of the weight vectors $w = (1,0)$ and $w' = (\frac13,\frac23)$ we have
+$\|w'\|^2 = \frac59$ and $\sin^2\theta_{w,w'} = \frac45$, and the product is again $\frac49$.
+For independent Gaussian sessions and any two weight vectors that are not proportional, the
+covariance of $\mathbf{s}'$ given $\mathbf{s}$ is $\|w'\|^2\sin^2\theta_{w,w'}\,\Sigma$ in the
+same way.  The theorem states this as an entropy.
+
+\begin{theorem}{Information loss---weight-angle form}{info_loss}
+Let $\{(\mathbf{h}_j, t_j)\}_{j=1}^N$ be iid session embeddings with
+$\mathbf{h}_j \sim \mathcal{N}(0, \Sigma)$ on~$\RR^d$.  Let
+$\mathbf{s} = \sum_j w_j \mathbf{h}_j$ and
+$\mathbf{s}' = \sum_j w'_j \mathbf{h}_j$ be shadow centroids under
+current and shifted Petersson weights, with $\Sigma$ positive definite
+and $w$, $w'$ not proportional.  Then
+\begin{equation}
+  \label{eq:info_loss_exact}
+  H(\mathbf{s}' \mid \mathbf{s})
+  = \frac{d}{2}\,\log\!\bigl(\|w'\|^2\sin^2\theta_{w,w'}\bigr)
+    + \frac{1}{2}\log\det(2\pi e\,\Sigma),
+\end{equation}
+where $\theta_{w,w'}$ is the angle between weight vectors in $\RR^N$.
+\end{theorem}
+
+\begin{proof}
+The pair $(\mathbf{s}, \mathbf{s}')$ is jointly Gaussian with
+covariance block
+$\bigl(\begin{smallmatrix}\|w\|^2 \Sigma & \langle w,w'\rangle \Sigma \\
+\langle w,w'\rangle \Sigma & \|w'\|^2 \Sigma
+\end{smallmatrix}\bigr)$.
+By Gaussian conditional entropy
+(Cover--Thomas~\cite{coverthomas2006}):
+$\Sigma_{\mathbf{s}'|\mathbf{s}}
+= \|w'\|^2\sin^2\theta_{w,w'}\,\Sigma$.
+Taking $H = \tfrac{1}{2}\log\det(2\pi e\,\Sigma_{\mathrm{cond}})$
+gives the result.  These are differential entropies in nats.
+\end{proof}
+
+\begin{remark}[\cref{thm:info_loss} in spectral coordinates]
+\label{rem:info_loss_spectral}
+The same loss can be written in the modes $\phi_n$ of the recency operator~$L_k$ of
+\cref{sec:spectral_stability}, with eigenvalues~$\lambda_n$.
+Define the sampling operator $A$ mapping spectral coefficients to
+session averages:
+$(Ac)_j = \sum_n c_n\,\mu_k(I_j)^{-1}\!\int_{I_j} \phi_n\,d\mu_k$, where
+$I_j = [y_{j-1}, y_j)$ and $d\mu_k = y^{k-2}\,dy$.  The shadow centroids
+of \cref{thm:info_loss} can then be written as
+$\mathbf{s} = w^\top\!A\,\mathbf{c}$ and
+$\mathbf{s}' = {w'}^\top\!A\,\mathbf{c}$.
+The conditional entropy $H(\mathbf{s}'|\mathbf{s})$ measures the
+variance in spectral modes where the two weight profiles disagree, and the
+$\sin^2\!\theta$ of \cref{thm:info_loss} is the
+session-coordinate measure of this spectral residual.
+
+Slowly varying modes (small $\lambda_n$) are captured similarly by
+both profiles.  Which modes carry most of the disagreement depends on the
+sessions.  If two sessions fill $[\epsilon, Y]$ and the older one is short,
+these are the rapidly varying modes.  If both have the same logarithmic
+length, $k = 3/2$ and $Y/\epsilon = 100$, mode~$1$ alone
+carries $79\%$ of $\sum_n ((w-w')^\top\!A)_n^2$.
+\end{remark}
+
+If the sessions are correlated, the formula still holds, with the norm and the angle
+measured in the inner product given by the correlations.
+
+\begin{theorem}{Correlated sessions}{info_loss_correlated}
+Let $\mathrm{Cov}(\mathbf{h}_j, \mathbf{h}_{j'}) = \Sigma\cdot\rho_{jj'}$
+with $\Sigma$ and $\rho$ positive definite, $\rho_{jj} = 1$, the
+$\mathbf{h}_j$ jointly Gaussian with mean zero, and $w$, $w'$ not
+proportional.  Define
+$q_{ww} = w^\top\!\rho\,w$,
+$q_{w'w'} = w'^\top\!\rho\,w'$,
+$q_{ww'} = w^\top\!\rho\,w'$.
+Then:
+\begin{equation}
+  \label{eq:info_loss_correlated}
+  H(\mathbf{s}' \mid \mathbf{s})
+  = \frac{d}{2}\log\!\bigl(q_{w'w'}\sin^2\!\theta_\rho\bigr)
+    + \frac{1}{2}\log\det(2\pi e\,\Sigma),
+\end{equation}
+where $\sin^2\!\theta_\rho = 1 - q_{ww'}^2/(q_{ww}\,q_{w'w'})$.
+\end{theorem}
+
+\begin{proof}
+Take the Schur complement of the joint covariance.  The conditional covariance is
+$q_{w'w'}\sin^2\!\theta_\rho\,\Sigma$, and $\sin^2\!\theta_\rho > 0$ by the
+strict Cauchy--Schwarz inequality for~$\rho$.
+\end{proof}
+
+\begin{remark}[Correlation and information loss]
+\label{rem:corr_loss}
+More correlation does not always mean less loss.  Even under equicorrelation
+$\rho_{jj'} = r$ for $j \neq j'$, a positive $r$ can \emph{increase}
+$\sin^2\!\theta_\rho$ above $\sin^2\!\theta_0$ for some weight
+profiles, because the Cholesky factor $L$ of $\rho$ can rotate the weight
+vectors into less aligned configurations.  In the limit $r \to 1$,
+$\sin^2\!\theta_\rho \to 0$ when the weights are positive, since perfectly correlated
+sessions carry no independent information.  But the approach need not be monotone.
+In general the effect of correlation on information loss depends on the
+interaction between the correlation structure and the weight geometry.
+\end{remark}
+
+\begin{remark}[Regularized inner product refinement]
+\label{rem:regularized}
+The information-loss formula (\cref{thm:info_loss}) assumes
+Gaussian embeddings.  For non-Gaussian or heavy-tailed
+embeddings, the Petersson inner product requires regularization.
+Duke--Imamo\={g}lu--T\'oth~\cite{dit2014} develop regularized
+Petersson inner products for harmonic lifts that handle
+exponential growth at cusps.  In our setting,
+the regularized Petersson norm
+$\langle\Phi_m, \Phi_m\rangle_{\mathrm{Pet}}^{\mathrm{reg}}$
+extends the information-loss computation to shadows with
+non-trivial cusp behavior.  It replaces the Gaussian conditional
+entropy with a regularized cohomological norm.
+\end{remark}
+
+
+
+
+%% =======================================================================
+\section{The Shadow-First Construction}
+\label{sec:construction}
+%% =======================================================================
+
+The algorithm adds up the past sessions with weights that depend only on their recency, and
+writes the result into the system prompt.  This section derives it step by step: the
+weights, the kernel, the integral over the sessions, and the objective for the shadow
+tokens.  The implementation, with computed fidelity tables and code, is
+in~\cite{fitch2026skv}.
+
+\subsection{Petersson Weight Normalization}
+\label{sec:petersson_weights}
+
+To turn a sum over sessions into an integral, we need to know how the sessions are spread
+along the axis.  Where they lie close together, a plain sum counts that place more than
+once.  Dividing by the density repairs this.
+
+\begin{theorem}{Petersson weight derivation}{weights}
+Let $\{(\mathbf{h}_j, \tau_j)\}_{j=1}^N$ be session embeddings with
+$\tau_j = iy_j \in \HH$, the $y_j$ distributed with density
+proportional to $d\mu_k = y^{k-2}\,dy$.  The Petersson-normalized weights for the
+discretized session period integral (\cref{thm:unconditional_eichler})
+over the imaginary axis are
+$w_j = y_j^{2-k}/\sum_{j'} y_{j'}^{2-k}$.
+\end{theorem}
+
+\begin{proof}
+The Petersson inner product has density $y^{k-2}\,dx\,dy$.  On the
+imaginary axis, this collapses to $d\mu_k(y) = y^{k-2}\,dy$.  By the
+sampling assumption a uniform sum approximates $\int\phi\,d\mu_k$.  The period integral
+needs the flat integral instead, and the inverse density $y_j^{2-k}$ converts one into the
+other:
+$\sum_j \phi(y_j)\,y_j^{2-k}
+\approx \mathrm{const}\cdot\int \phi(y)\,dy$.
+Normalizing gives $w_j = y_j^{2-k}/\sum_{j'}y_{j'}^{2-k}$.
+
+The weights depend on this assumption.  Sessions uniform in time have density $dy/y$,
+and for them the same weighted sum approximates a multiple of
+$\int\phi(y)\,y^{1-k}\,dy$.  This is the Petersson integral
+$\int\phi\,d\mu_k$ exactly when $k = 3/2$, the default weight.  At other
+weights sessions uniform in time need $w_j \propto y_j^{k-1}$ to
+represent $\int\phi\,d\mu_k$.
+
+For $k = 3/2$ we have $w_j \propto y_j^{1/2}$.  So older sessions are weighted down by
+$\sqrt{y_j}$, and this balances the Petersson measure
+$y^{-1/2}\,dy$, which is large near the remote past, $y = 0$.
+\qedhere
+\end{proof}
+
+For example, at $k = 3/2$ sessions with the recencies $1$, $1/4$ and $1/100$ have weights
+in the ratio $10:5:1$.
+
+\begin{remark}[Optimal weight selection]
+\label{rem:k_hyperparameter}
+As $k$ varies, the weights $w_j(k) = y_j^{2-k}/\sum_{j'}y_{j'}^{2-k}$
+trace a one-parameter family through the simplex.  A value $k < 1$ gives
+strong recency bias, $k = 3/2$ gives square-root recency (default), and
+$k = 2$ gives uniform weights.
+
+The weight $k = 3/2$ is a choice.  The theorems of this paper hold for the range of $k$
+that each of them names, and none of them needs $k = 3/2$.  One property proved here
+singles it out: only at $k = 3/2$ do the Petersson weights turn sessions uniform in time
+into the Petersson integral (proof of \cref{thm:weights}).  \Cref{thm:mock_modularity}
+bounds the choice from both sides.  The Bergman extension needs $k > 1$, and a nonzero
+shadow exists only for $k \leq 2$.  If we ask in addition for a weight in $\tfrac12 + \ZZ$,
+then $3/2$ is the only one between these bounds.
+
+Suppose session $j$ has distortion $d_j$, and we want the $k$ with the least weighted
+distortion.  Since
+$\frac{d}{dk}\sum_j w_j(k)\,d_j = -\mathrm{Cov}_{w(k)}(\log y,\, d)$,
+the weighted distortion is stationary in~$k$ where
+$\mathrm{Cov}_{w(k^*)}(\log y,\, d) = 0$.  There
+log-recency is uncorrelated with representation quality.
+\end{remark}
+
+\subsection{RKHS Structure of the Eichler Kernel}
+\label{sec:rkhs}
+
+A symmetric kernel $K$ is positive definite if
+$\sum_{i,j}\alpha_i\overline{\alpha_j}K(y_i,y_j)\geq0$ for all distinct points $y_i$ and
+all numbers~$\alpha_i$.  It is strictly positive definite if the sum is zero only when
+all $\alpha_i$ are zero.  For two sessions this means that the matrix of kernel values,
+whose diagonal is positive, also has positive determinant.  At $k=1$ and the recencies $1$
+and $1/4$ the values are $K(1,1)=0.5$, $K(1,\frac14)=0.8$ and $K(\frac14,\frac14)=2$, and the
+determinant is $0.5\cdot2-0.8^2=0.36$.
+
+\begin{theorem}{Strict positive definiteness of the Eichler kernel}{rkhs_pd}
+For $k > 0$, the kernel $K_k(y,y') = (y + y')^{-k}$ is strictly
+positive definite on~$\RR_{>0}$.
+\end{theorem}
+
+\begin{proof}
+The function $\varphi(s) = s^{-k}$ is \emph{completely monotone} on
+$(0,\infty)$ for $k > 0$, that is, its derivatives alternate in sign:
+$(-1)^n\varphi^{(n)}(s) =
+k(k\!+\!1)\cdots(k\!+\!n\!-\!1)\,s^{-k-n} > 0$
+for all $s > 0$, $n \geq 0$.  By the
+Bernstein--Hausdorff--Widder theorem
+(Widder~\cite{widder1941}, Thm~12a),
+$\varphi$ admits the Laplace representation
+\begin{equation}
+  \label{eq:laplace_rep}
+  (y+y')^{-k}
+  = \frac{1}{\Gamma(k)}\int_0^\infty t^{k-1}\,
+    e^{-yt}\,e^{-y't}\,dt,
+\end{equation}
+which factors $K_k$ into a product of exponentials against the
+positive measure $t^{k-1}dt/\Gamma(k)$.  This gives positive
+definiteness (cf.\ Berg--Christensen--Ressel~\cite{bcr1984}).
+
+Strictness holds because the measure has full support.  If
+$\sum_{i,j}\alpha_i\overline{\alpha_j}(y_i+y_j)^{-k} = 0$, then
+$\sum_i\alpha_i e^{-y_i t} = 0$ for all $t > 0$, and exponentials with
+distinct exponents are linearly independent.
+\end{proof}
+
+\noindent
+The representation~\eqref{eq:laplace_rep} gives an explicit
+feature map $\phi(y,t) = e^{-yt}$: the kernel is the
+$L^2(t^{k-1}dt/\Gamma(k))$-inner product of feature vectors.
+Complete monotonicity survives pointwise limits, positive
+mixtures, and composition with Bernstein functions.  In this sense the RKHS
+structure is robust to kernel perturbation.
+
+A positive definite kernel comes with a Hilbert space of functions, its \emph{reproducing
+kernel Hilbert space} (RKHS), in which the value $f(y)$ is the inner product of $f$ with the
+function $K(\cdot,y)$.  Its norm says how much a function costs when the kernel is used for
+reconstruction.  The corollary compares this norm with the $L^2$ norm for the Petersson
+measure.
+
+\begin{corollary}[RKHS structure and Petersson connection]
+\label{cor:rkhs_petersson}
+By Moore--Aronszajn, $K_k$ generates a unique RKHS
+$\mathcal{H}_{K_k}$ on any subset of $\RR_{>0}$.  On
+$[\epsilon, Y]$ with $\epsilon > 0$, let $T_{K_k}$ denote the compact
+positive integral operator on $L^2([\epsilon,Y],\,d\mu_k)$ with kernel
+$K_k(y,y') = (y+y')^{-k}$.  (On the whole half-line this operator is
+unbounded: the dilation $f(y) \mapsto c^{(k-1)/2}f(cy)$ keeps the norm and
+multiplies its quadratic form by~$c$.)  By the standard characterization of
+RKHS generated by integral operators
+(Berlinet--Thomas-Agnan~\cite{bta2004}, Theorem~15),
+$\mathcal{H}_{K_k} = \mathrm{range}(T_{K_k}^{1/2})$, with
+\begin{equation}
+  \label{eq:rkhs_norm}
+  \|f\|^2_{\mathcal{H}_{K_k}}
+  = \|T_{K_k}^{-1/2}\,f\|^2_{L^2(d\mu_k)}.
+\end{equation}
+In particular, $\mathcal{H}_{K_k} \subset L^2(d\mu_k)$ with
+continuous embedding, and the RKHS norm is strictly stronger than
+the Petersson $L^2$ norm.  Since $T_{K_k}$ is a low-pass operator
+(\cref{prop:rkhs_lowpass}), its inverse $T_{K_k}^{-1}$ amplifies
+high-frequency content, so minimizing in the RKHS norm automatically
+penalizes high-frequency Petersson-spectral components.
+\end{corollary}
+
+
+\subsection{Session Shadow and Period Integral}
+\label{sec:shadow_distribution}
+
+The \emph{session shadow} is a step function built from the past sessions.  Each session gets a
+piece of the recency axis, and on this piece the function has the value
+$\mathbf{h}_j$.  With sessions at $1/4$, $1/2$ and $1$ and $y_0 = 0$, the pieces are
+$[0,\frac14)$, $[\frac14,\frac12)$ and $[\frac12,1)$.  Their lengths are $0.25$, $0.25$ and
+$0.5$.  The Petersson weights at $k = 3/2$ are $0.23$, $0.32$ and $0.45$.
+
+\begin{definition}[Session shadow]
+\label{def:session_shadow}
+Given a session store $\sess = \{(s_j, \mathbf{h}_j, t_j)\}_{j=1}^N$,
+the session shadow is
+\begin{equation}
+  \label{eq:session_shadow}
+  g_{\sess}(iy) \coloneqq \sum_{j=1}^{N} \mathbf{h}_j\,
+  \mathbf{1}_{[y_{j-1},\, y_j)}(y).
+\end{equation}
+An integral of $g_{\sess}$ carries the lengths $y_j - y_{j-1}$.  An average of the sessions
+carries the Petersson weights in their place:
+\begin{equation}
+  \label{eq:weights_def}
+  w_j = \frac{y_j^{2-k}}{\sum_{j'} y_{j'}^{2-k}}.
+\end{equation}
+\end{definition}
+
+Now integrate the session shadow against the Eichler kernel.  It is a step function, so
+the integral is a finite sum.
+
+\begin{theorem}{Unconditional session period integral}{unconditional_eichler}
+The \emph{session period integral}, the Eichler kernel integrated against
+the session shadow over the whole stored history,
+\begin{equation}
+  \label{eq:shadow_eichler}
+  \mathcal{G}_{\sess}(y) \coloneqq c_k \sum_{j=1}^{N}
+  \overline{\mathbf{h}_j}\,
+  \int_{y_{j-1}}^{y_j}
+  [i(t + y)]^{-k}\,i\,dt,
+  \qquad y_0 \coloneqq 0,
+\end{equation}
+is well-defined for all $y > 0$ and, for $k \geq 0$, satisfies
+$|\mathcal{G}_{\sess}(y)| \leq C_{k}\,\|\mathbf{h}\|_{\max}\,y^{-k}$.
+\end{theorem}
+
+\begin{proof}
+On the imaginary axis, the kernel
+$[i(t+y)]^{-k} = i^{-k}(t+y)^{-k}$ is real up to a constant phase.
+For $k \geq 0$ each integral satisfies
+$|\int_{y_{j-1}}^{y_j}(t+y)^{-k}\,dt|
+\leq (y_j - y_{j-1})\cdot y^{-k}$.  Summing with
+$\sum_j (y_j - y_{j-1}) = y_N = 1$ gives the bound, with
+$C_k = |c_k|$.
+\end{proof}
+
+\noindent
+There are two integrals here, and the pipeline approximates only one of them.  The integral
+in~\eqref{eq:shadow_eichler} runs over the whole stored history, for every evaluation
+point~$y$.  The completion term $g^*$
+of~\eqref{eq:completion} is a different object.  It integrates only from
+$-\bar\tau = iy$ upward.  The pipeline approximates
+the session period integral, not $g^*$, and it is the session period
+integral that \cref{sec:convergence} analyzes.
+
+For a modular shadow the full integral has a modular meaning.  Put
+\begin{equation*}
+  \mathcal{G}(\tau) = c_k\int_0^{i\infty}
+  \overline{g(-\bar z)}\,(z+\tau)^{-k}\,dz ,
+\end{equation*}
+which is holomorphic in~$\tau$.  Let $f$ be mock modular with cuspidal
+shadow~$g$ for a group that contains
+$S = \bigl(\begin{smallmatrix}0&-1\\1&0\end{smallmatrix}\bigr)$.  Take the
+proof of \cref{thm:period} with $S$ in place of $\gamma_m$ and
+$S^{-1}(i\infty) = 0$ in place of $1/m$.  It gives
+$f|_kS - f = \mathcal{G}$, where the constant $(-1)^{-k}$ is absorbed in the
+multiplier.  So the period integral is the part that $f$
+fails to reproduce under the inversion $\tau \mapsto -1/\tau$.  This inversion
+exchanges the oldest end of the axis with the cusp $i\infty$, and it fixes $y = 1$, the
+present.  At level
+$N$ the Fricke involution $\tau \mapsto -1/(N\tau)$ plays the same role when $f$ and $g$
+are compatible with it.
+
+The integral~\eqref{eq:shadow_eichler} carries the cell lengths $y_j - y_{j-1}$ and not the
+weights~$w_j$.  With both factors in one sum the result would shrink to zero as sessions fill
+a fixed recency interval.  The direction of $\mathcal{G}_{\sess}$ carries the
+content, and the pipeline of \cref{sec:harvesting} normalizes.
+
+The next proposition looks ahead to \cref{sec:projection}, where a modular form takes the
+place of the step function.  There $f_{\mathrm{attn}}$ is a function on~$\HH$ that stands for
+the attention output of the current session, for example the series~(4)
+of~\cite{fitch2026shadow}.  The algorithm never evaluates it.
+
+\begin{proposition}{Shadow determines the defect}{shadow}
+The Petersson defect of the completed context under $\gamma_m$ depends
+only on the session data $\{(\mathbf{h}_j, t_j)\}$ and is independent
+of $f_{\mathrm{attn}}$.  See \cref{prop:shadow_defect} for the explicit formula.
+\end{proposition}
+
+
+\subsection{Convergence of the Discretized Period Integral}
+\label{sec:convergence}
+
+Now let the shadow be a cusp form~$g$, known at the points $y_j$ only.  How far is the sum
+over these points from the integral?  In the trapezoidal rule each inner point gets half
+the distance between its two neighbors.  The main part of the error bound is of order
+$\delta^2$ in the mesh~$\delta$, so half the mesh gives a quarter of it.  Two more terms
+account for the parts of the axis that the mesh does not reach.
+
+\begin{theorem}{Convergence---trapezoidal rule}{convergence}
+Let $k \geq 0$, let $g$ be a cusp form of weight $2-k$ for $\Gamma_0(N)$
+whose multiplier is $1$ at
+$\bigl(\begin{smallmatrix}1&1\\0&1\end{smallmatrix}\bigr)$ and
+$\bigl(\begin{smallmatrix}1&0\\-N&1\end{smallmatrix}\bigr)$, as for a
+character modulo~$N$ or the theta multiplier, and in this
+subsection and \cref{sec:spectral_stability} let
+$\mathcal{G}(y) = c_k\int_0^\infty \overline{g(it)}\,[i(t+y)]^{-k}\,i\,dt$
+denote its period integral on the imaginary axis.  Let
+$\{y_j\}_{j=1}^M$ partition $[\epsilon, Y]$ with mesh $\delta$.
+Using trapezoidal quadrature:
+\[
+  |c_k|^{-1}\,|\mathcal{G}_{M}(y) - \mathcal{G}(y)| \leq
+  \widetilde{C}_{g,k,y}\cdot\delta^2
+  + C'_{g,k,y}\cdot(e^{-2\pi Y} + e^{-2\pi/(N\epsilon)}),
+\]
+where $\mathcal{G}_M(y) = c_k\sum_j F(y_j)\,\Delta y_j^{\mathrm{trap}}$,
+$\widetilde{C}_{g,k,y} = \frac{Y-\epsilon}{12}\,\|F''\|_\infty$
+and $F(t) = \overline{g(it)}\cdot i^{1-k}\cdot(t+y)^{-k}$.
+An explicit bound on $\|F''\|_\infty$ is given in \cref{lem:F_second_deriv}.
+\end{theorem}
+
+\begin{proof}
+Split the axis into three regions.  \textbf{Tail ($t \geq Y$):}
+$|g(it)| \leq C_g e^{-2\pi t}$ and $k \geq 0$ give the bound
+$C_g(Y+y)^{-k} e^{-2\pi Y}/(2\pi)$.
+\textbf{Cusp ($t \leq \epsilon$):} the Fricke involution
+$\tau \mapsto -1/(N\tau)$ carries $g$ to a cusp form for $\Gamma_0(N)$ of
+period~$1$, so
+$|g(it)| \leq C_g t^{k-2}e^{-2\pi/(Nt)}$, giving
+$\leq C'_g\, e^{-2\pi/(N\epsilon)}$.
+\textbf{Main interval} ($[\epsilon, Y]$): by
+Euler--Maclaurin (Atkinson~\cite{atkinson1989}), in the form that the proof of
+\cref{lem:diff_trap} derives for steps of unequal length:
+\[
+  \Bigl|\sum F(y_j)\Delta y_j^{\mathrm{trap}} - \int F(t)\,dt\Bigr|
+  \leq \frac{Y-\epsilon}{12}\|F''\|_\infty\,\delta^2.
+  \qedhere
+\]
+\end{proof}
+
+\begin{remark}[Practical implications]
+\label{rem:convergence_practical}
+To go from $O(\delta)$ to $O(\delta^2)$ one only has to replace
+$\Delta y_j$ with $\Delta y_j^{\mathrm{trap}} = (y_{j+1} - y_{j-1})/2$.
+For $M = 2000$ equally spaced nodes on a unit interval,
+$\delta = 1/2000$ and the error bound shrinks by a factor of order
+$2000$.
+\Cref{sec:spectral_stability} describes the same convergence in spectral
+terms: the graph norm of the natural self-adjoint operator on
+$[\epsilon, Y]$ bounds how much of the error can sit in high modes.
+\end{remark}
+
+\begin{remark}[Exponential convergence for analytic integrands]
+\label{rem:exp_convergence}
+On $[\epsilon, Y]$ a mesh uniform in $t$ gives the rate $O(\delta^2)$ and no better.  The
+Euler--Maclaurin endpoint term
+$\tfrac{\delta^2}{12}[F'(Y) - F'(\epsilon)]$ does not vanish, however
+smooth $F$ is.  A mesh uniform in $s$ with $t = e^s$, that is, uniform in log-recency, does
+better.
+
+To see this, look at the integrand $F(e^s)e^s$.  It is analytic in the strip
+$|\Im s| < \pi/2$, because $g(ie^s)$ is analytic for $\Re e^s > 0$ and $(e^s+y)^{-k}$ is
+singular only at $e^s = -y$.  For a cusp form it decays doubly
+exponentially at both ends.  By the Trefethen--Weideman theorem for
+integrals over the real line (\cite{trefethen2014}, Thm.~5.1), the
+trapezoidal rule in $s$ with step $\delta_s$ has error
+$O(e^{-2\pi a/\delta_s})$ for every $a < \pi/2$, uniformly for $y$ in
+compact subsets of~$\RR_{>0}$.
+
+Numerically, take $g(\tau) = \eta(24\tau)$, $k = 3/2$ and $y = 1/2$ on
+$s \in [-14, 3]$, where $\eta$ is Dedekind's eta function.  Then $32$ steps leave an
+error of $7\times10^{-9}$, and $64$ steps reach machine precision.
+In practice this means that the bottleneck of the progressive scan
+(\cref{thm:rkhs_fidelity}) is the
+history \emph{span}~$L$ (spectral resolution), not the session
+\emph{count}~$N$ (reconstruction accuracy within each band).
+\end{remark}
+
+
+\subsection{Imaginary-Axis Optimality}
+\label{sec:im_axis}
+
+Why do we put the sessions on the imaginary axis and not on another vertical line?  On
+another line the kernel turns in the complex plane as $t$ changes, so parts of the integral
+can cancel.  At $x = 1$, for example, the argument of $x+i(t+y)$ is $45^\circ$ for $t+y = 1$ and
+$84^\circ$ for $t+y = 10$.  On the axis it is always~$90^\circ$.
+
+\begin{proposition}{Imaginary-axis embedding}{im_axis}
+Under exchangeability within recency classes and vertical-path
+quadrature, embedding sessions on the imaginary axis ($x_j = 0$
+for all~$j$) renders both the Eichler kernel $(t+y)^{-k}$ and the
+factor $g(it) = \sum_n b_n e^{-2\pi nt}$ non-oscillatory
+in the integration variable~$t$.  If $g(it) > 0$ for all $t > 0$, the
+integrand has constant phase, so the
+trapezoidal sum $\sum_j F(y_j)\Delta y_j$ has the least possible
+relative condition number,
+$\sum_j|F(y_j)|\Delta y_j \big/ \bigl|\sum_j F(y_j)\Delta y_j\bigr| = 1$.
+This is the case for theta series with all $b_n \geq 0$ and for the cusp
+form $\eta(24\tau)$; a nonzero cusp form never has all $b_n \geq 0$.
+\end{proposition}
+
+\begin{proof}
+At $x = 0$ the terms of $g(it) = \sum_n b_n e^{-2\pi nt}$ and
+$(i(t+y))^{-k} = i^{-k}(t+y)^{-k}$ have no $t$-dependent phase.  If
+$g(it) > 0$, all
+terms of the sum have the same phase, and the triangle inequality
+is an equality.  The product formula gives $\eta(24it) > 0$.  If all
+$b_n \geq 0$ and $g \neq 0$, then $g(it)$ is positive and does not decrease
+as $t \to 0$, whereas a cusp form tends to $0$ there.
+
+At $x \neq 0$ the kernel $(x+i(t+y))^{-k}$ has the
+$t$-dependent argument $-k\arg(x+i(t+y))$, and the terms of $g(x+it)$
+carry different phases $e^{2\pi inx}$.  So cancellation can occur, and
+the ratio is at least~$1$.
+
+The advantage is in conditioning, not in
+the size of $F''$.  For $b_n \geq 0$ and $k > 0$ all terms of $F''(t)$ have
+the same phase on the imaginary axis.  Off it none is larger in absolute
+value, since $|x+i(t+y)| > t+y$.  So $|F''(t)|$ is largest on the axis.
+\end{proof}
+
+
+\subsection{Mock-Modular Projection}
+\label{sec:projection}
+
+The session shadow is data, and the theorems of \cref{sec:mock,sec:period} are about modular
+forms.  This subsection connects the two.  Fix a modular shadow~$g$ and a mock modular
+form $h_0$ that has it.  If we add an element of $M_k(\Gamma')$ to $h_0$, the shadow stays the
+same.  Among all these sums we take the one that is closest to the attention output.
+For the shadow of $E_2$ and the group $\mathrm{SL}_2(\ZZ)$ there is no choice, because
+$M_2(\mathrm{SL}_2(\ZZ)) = 0$.  For $\Gamma_0(4)$ the space $M_2$ has dimension two.
+
+\begin{definition}[Mock-modular approximation]
+\label{def:projection}
+Given a shadow $g \in M_{2-k}(\Gamma')$ (constructed from session
+embeddings via \cref{def:session_shadow}), define the \emph{mock-modular
+approximation} of $f_{\mathrm{attn}}$ as:
+\begin{equation}
+  \label{eq:projection}
+  f^* = \arg\min_{h \in h_0 + M_k(\Gamma')} \|h - f_{\mathrm{attn}}\|^2_{\mathrm{Pet}},
+\end{equation}
+where $h_0$ is any particular mock modular form with shadow~$g$, and
+$M_k(\Gamma')$ is the (finite-dimensional) space of holomorphic modular
+forms of weight~$k$ for~$\Gamma'$.  (Every such $h$ is holomorphic, so
+$\xi_k(h + g^*) = -g$ holds automatically.)
+\end{definition}
+
+\begin{remark}[Session shadow and modular shadow]
+\label{rem:session_vs_modular}
+The session shadow $g_{\sess}$ of \cref{def:session_shadow} is a step
+function on the imaginary axis: it is data, not a modular form.
+\Cref{thm:unconditional_eichler} applies to it directly.
+\Cref{def:projection} and \cref{prop:shadow_defect} require a modular
+shadow.  There $g$ denotes a form in $M_{2-k}(\Gamma')$ that approximates
+$g_{\sess}$ on the recency interval, for instance its least-squares
+fit in the Petersson measure over a basis of $M_{2-k}(\Gamma')$, or of its
+cusp forms if $k \leq 1$.  The
+error of this approximation is a separate quantity from the Petersson
+defect.
+\end{remark}
+
+\begin{remark}[Well-posedness of the projection]
+\label{rem:projection_wellposed}
+The feasible set in~\eqref{eq:projection} is an affine subspace
+$h_0 + M_k(\Gamma')$.  For any congruence subgroup and $k > 0$ the space $M_k(\Gamma')$ is
+finite-dimensional, by the Riemann--Roch formula.  (For even $k \geq 2$,
+$\dim M_k(\Gamma_0(N))$ is $\tfrac{k-1}{12}\,\psi(N)$ plus terms of
+lower order in~$N$, where $\psi$ is the Dedekind psi function.)  So the orthogonal
+projection onto this affine subspace is unique.
+\end{remark}
+
+On the finite-dimensional space $\RR^{rd}$ of shadow tokens, the Tikhonov
+objective~\eqref{eq:objective} in~\cref{thm:wellposed} below plays the part of this
+projection.  So the shadow-injection algorithm does not require
+$f_{\mathrm{attn}}$ to be mock modular.  The projection finds the nearest form in the
+Petersson norm among the mock modular forms $h_0 + M_k(\Gamma')$ with shadow~$g$.  What is
+injected into the system prompt stands in for the session period integral.
+
+\begin{proposition}{Shadow determines the Petersson defect}{shadow_defect}
+Let $f^*$ be the mock-modular approximation of
+\cref{def:projection}, with $g_{\sess}$ (in its modular form,
+\cref{rem:session_vs_modular}) as the prescribed shadow.
+The Petersson defect of the completed context under $\gamma_m$ is
+\[
+  \|\Phi_m\|^2_{\mathrm{Pet}}
+  = \left\|c_k\int_{1/m}^{i\infty}
+    \overline{g_{\sess}(-\overline{z})}\,(z+\tau)^{-k}\,dz
+    \right\|^2_{\mathrm{Pet}},
+\]
+which depends only on the session data $\{(\mathbf{h}_j, t_j)\}$ and
+is independent of $f_{\mathrm{attn}}$.
+\end{proposition}
+
+\begin{proof}
+By construction, $f^*$ is mock modular with shadow $g_{\sess}$.
+By \cref{thm:period}, its defect under $\gamma_m$ is the
+function $\Phi_m$ of~\eqref{eq:period_poly} with $g = g_{\sess}$, which
+depends on $g_{\sess}$ alone.
+\end{proof}
+
+
+\subsection{The Ideal Architecture and Optimization}
+\label{sec:ideal_arch}
+
+In the ideal architecture the context window would be a genuine harmonic
+Maass form:
+\begin{equation}
+  \label{eq:target_maass}
+  F(\tau) = \underbrace{f(\tau)}_{\text{current session}}
+  + \underbrace{c_k
+    \int_{-\overline{\tau}}^{i\infty}
+    \overline{g_{\mathrm{all}}(-\overline{z})}\,(z+\tau)^{-k}\,dz}_
+    {\text{shadow completion}}
+\end{equation}
+The system prompt injection aims at the discretized session period integral instead:
+\begin{equation}
+  \label{eq:discrete_eichler}
+  \widehat{F}_{\mathrm{inject}}(\tau)
+  = f(\tau)
+  + c_k
+    \sum_{j=1}^{N} \overline{\mathbf{h}_j}\,
+    (\tau_j + \tau)^{-k}\,(\tau_j - \tau_{j-1}).
+\end{equation}
+Here $\tau_j = iy_j$ for $j = 0, \dots, N$.
+
+The minimum of the Petersson defect measures how good the injection is.  The first term is
+small if the tokens $\boldsymbol{\sigma}_c$ supply what $f$ lacks, the completion term
+in~\eqref{eq:target_maass}, and the second keeps them small:
+\begin{equation}
+  \label{eq:objective}
+  \min_{\boldsymbol{\sigma}}
+  \left\|
+    f(\tau) + \sum_c \boldsymbol{\sigma}_c - F(\tau)
+  \right\|^2_{\mathrm{Pet}}
+  + \lambda \sum_c \|\boldsymbol{\sigma}_c\|^2.
+\end{equation}
+
+\begin{theorem}{Well-posedness}{wellposed}
+For $\lambda > 0$, the optimization~\eqref{eq:objective} is strictly
+convex with unique minimizer
+$\mathbf{s}^* = (A^\top A + \lambda I)^{-1}A^\top\mathbf{b}$, where $\mathbf{b}$ is the coordinate vector of the target
+$F - f$ and $A$ the matrix of the shadow-token embedding.
+\end{theorem}
+
+\begin{proof}
+This is standard Tikhonov regularization in $\RR^{rd}$: $A^\top A + \lambda I$ is positive
+definite for $\lambda > 0$.
+\end{proof}
+
+\begin{remark}[Why the pipeline injects at position 0]
+\label{rem:cusp_injection}
+A new session begins where the history ends.  On the axis of past sessions this is the
+recent end $y = 1$, and the first token of the prompt is the first thing that the new
+session reads there.  So position~0 is the place where the past meets the present, and
+the pipeline injects there.  The cusp $i\infty$ is something else.  It is the far end of
+the path of integration, beyond the newest session, and the session shadow is zero there.
+\end{remark}
+
+
+\subsection{Harvesting the Integral}
+\label{sec:harvesting}
+
+In practice the pipeline has five steps.
+
+\begin{summarybox}[Shadow Pipeline]
+\begin{enumerate}[label=\textbf{Step \arabic*.},leftmargin=*]
+  \item \textbf{Embed.}  For each session $s_j$, compute
+    $\mathbf{h}_j = \mathrm{Embed}(s_j) \in \RR^d$.
+  \item \textbf{Weight.}  Compute $y_j = e^{-\alpha(t_N - t_j)}$ and
+    normalize: $w_j \propto y_j^{2-k}$.
+  \item \textbf{Summarize.}  Cluster similar sessions (weighted
+    $k$-means), produce shadow tokens
+    $\sigma_c = \sum_{j \in C_c} w_j \mathbf{h}_j / \|\cdot\|$.
+  \item \textbf{Decode.}  Map shadow tokens to natural language.
+  \item \textbf{Inject.}  Prepend the decoded shadow tokens as the
+    first segment of the system prompt.
+\end{enumerate}
+\end{summarybox}
+
+Step~3 does not evaluate the kernel.  It is a stand-in for the integral, and its weights
+differ from those of the integral (\cite{fitch2026shadow}, \S4.8).
+
+\begin{remark}[Spectral reading of the pipeline]
+\label{rem:spectral_pipeline}
+Each step has a reading in the spectral terms of \cref{sec:spectral_stability}.
+Embedding maps session data into
+the function space.  Petersson weighting applies the canonical measure.
+Clustering compresses the weighted embeddings to a finite set of
+representative vectors, and structured memory formats such as JSON
+key-value stores are finite-dimensional approximations of this
+compression.  Decoding translates to
+natural language.  Injection at position~0 imposes the boundary
+condition at the recent end $y = 1$.
+
+The connection between $k$-means clustering and
+spectral projection is heuristic.  Clustering captures variance
+structure.  For Petersson-weighted data this should be biased toward
+low modes, but the bias is not proved.
+\end{remark}
+
+
+
+
+%% =======================================================================
+\section{Spectral Stability on the Physical Recency Interval}
+\label{sec:spectral}\label{sec:spectral_stability}
+%% =======================================================================
+
+The algorithm of \cref{sec:construction} has a positive definite kernel, a sum that
+converges, and a unique Tikhonov minimizer.  Now we ask what the reconstruction preserves,
+and what it loses.
+
+Anything you follow across the past sessions, such as the strength of a topic, is a curve
+on the recency interval
+$[\epsilon,Y]$.  Such a curve is a sum of simpler shapes, its \emph{modes}, like the
+overtones of a string.  There are two operators here, and each has its own modes.  The
+\emph{recency operator}~$L_k$ measures how fast a curve changes, and its modes describe the
+error of the reconstruction.  The \emph{kernel operator} $T_{\mathrm{PT}}$ does the
+reconstruction, and its modes decide what is preserved.  The two sets of modes are not the
+same (\cref{rem:liouville_robin}).
+
+For example, take $k=3/2$ and a history back to recency $1/100$.  The three lowest
+eigenvalues of $L_k$ are $0$, $0.53$ and $1.92$, and the three largest of
+$T_{\mathrm{PT}}$ are $1.11$, $0.39$ and $0.10$.  In both lists the later modes change
+faster.  So fast change means a large eigenvalue of $L_k$ and a small one of
+$T_{\mathrm{PT}}$.
+
+\begin{definition}[The recency operator]
+\label{def:recency_op}
+Let $X_{\epsilon,Y} = [\epsilon, Y] \subset \RR_{>0}$ be the
+truncated recency interval, where $\epsilon = e^{-\alpha T}$ (oldest
+session) and $Y = 1$ (current session).  Define
+\begin{equation}
+  \label{eq:recency_op}
+  L_k\, u(y) = -y^{2-k}\frac{d}{dy}\!\left(y^k\,u'(y)\right)
+\end{equation}
+acting on $L^2(X_{\epsilon,Y},\, d\mu_k)$ where
+$d\mu_k = y^{k-2}\,dy$ is the Petersson measure restricted to the
+imaginary axis.  With Neumann boundary conditions
+$u'(\epsilon) = u'(Y) = 0$, $L_k$ is a regular Sturm--Liouville
+operator with $p(y) = y^k > 0$ and weight $w(y) = y^{k-2} > 0$,
+hence self-adjoint with discrete spectrum
+$0 = \lambda_0 < \lambda_1 < \lambda_2 < \cdots$
+(Zettl~\cite{zettl2005}, Ch.~4).
+\end{definition}
+
+\begin{remark}[Where $L_k$ comes from]
+\label{rem:four_converge}
+$L_k$ is not introduced ad hoc.  It is the weight-$k$ hyperbolic Laplacian $\Delta_k$,
+restricted to functions of $y$
+alone (\S\ref{sec:harmonic_maass}).  It acts in the Petersson
+measure that the weight derivation produces (\cref{thm:weights}),
+on the interval that the imaginary-axis optimality selects
+(\cref{prop:im_axis}).  On the same interval the Eichler kernel supplies the RKHS geometry
+(\cref{thm:rkhs_pd}).  So the operator belongs to the measure, the interval and the kernel
+that the algorithm uses already.
+\end{remark}
+
+The next theorem collects what the classical theory says about $L_k$ and the kernel.
+Part~(a) is a computation.  Part~(b) says where the decreasing function $\hat\sigma$, the
+\emph{symbol} of the kernel, comes from in the representation theory of
+$\mathrm{SL}(2,\RR)$.  Let the dilations $\tau \mapsto e^u\tau$ of the half-plane act on one
+particular vector, the lowest-weight vector.  The symbol says how much of each
+frequency~$\xi$ this vector contains.  At $k = 3/2$ it is $1.69$ for $\xi = 0$, $0.30$ for
+$\xi = 1$ and $0.019$ for $\xi = 2$.  If you do not know this representation theory, you
+need only the formula.  Part~(c) says that a mock modular form has only one shadow and only one completion.
+Part~(d) compares the gap above the lowest eigenvalue of $L_k$ with a number from Selberg's
+theory.
+
+\begin{theorem}{The Completion Theorem}{completion}
+Let $L_k$ be the recency operator of \cref{def:recency_op}, acting on
+$L^2([\epsilon,Y],\, d\mu_k)$ with Petersson measure
+$d\mu_k = y^{k-2}\,dy$.  Then:
+\begin{enumerate}[label=(\alph*)]
+  \item \label{item:restrict}
+    \textbf{Restriction identity.}
+    $L_k$ is the restriction of the weight-$k$ hyperbolic
+    Laplacian $\Delta_k$ to functions on $\HH$ that depend on $y$
+    alone.
+
+  \item \label{item:spectral_meas}
+    \textbf{Spectral measure.}
+    The symbol
+    $\hat\sigma(\xi) = \abs{\Gamma(k/2+i\xi)}^2/\Gamma(k)$ of the
+    Eichler kernel is the spectral density of the dilation subgroup
+    $y \mapsto e^u y$ of $\mathrm{SL}(2,\RR)$ in the lowest-weight
+    vector of the weight-$k$ discrete series: the Fourier
+    transform of the matrix coefficient $(2\cosh(u/2))^{-k}$.
+
+  \item \label{item:cohom}
+    \textbf{Cohomological uniqueness.}
+    By the Eichler cohomology theorem at weight~$k$
+    (Eichler--Shimura~\cite{eichler1957,shimura1959} for integer $k \leq 0$,
+    where the shadow has weight $2-k \geq 2$;
+    Knopp--Mawi~\cite{knoppmawi2010} for real weight;
+    Raji~\cite{raji2009} for non-unitary multipliers;
+    Neururer~\cite{neururer2018} via spectral methods),
+    a mock modular form~$f$ uniquely determines
+    its shadow $g \in M_{2-k}(\Gamma')$ and
+    the completion $\shadow = f + g^*$, and
+    the eigenvalues of the Eichler kernel operator determine
+    the fidelity hierarchy
+    $F_0 > F_1 > F_2 > \cdots$.
+    For the reconstruction $\hat{f}^*$ of
+    \cref{thm:mock_modularity}, whose defect class is zero, the
+    shadow is prescribed.
+
+  \item \label{item:selberg}
+    \textbf{The spectral gap and the continuous threshold.}
+    The gap satisfies $\lambda_1 - \lambda_0 > (k{-}1)^2/4$ for
+    every~$L$, and tends to $(k{-}1)^2/4$ as $L \to \infty$.  This
+    limit is the bottom of the continuous spectrum of $\Delta_k$ on
+    $\Gamma\backslash\HH$, the value that corresponds to $1/4$ in
+    Selberg's eigenvalue conjecture~\cite{selberg1965}.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+\textbf{Part~\ref{item:restrict}: Restriction identity.}
+The weight-$k$ hyperbolic Laplacian on $\tau = x + iy$ is
+\[
+  \Delta_k = -y^2(\partial_x^2 + \partial_y^2)
+    + iky\,\partial_x - ky\,\partial_y.
+\]
+Restricting to $x = 0$ for functions that depend only on~$y$
+eliminates $\partial_x^2$ and $\partial_x$:
+\[
+  \Delta_k\big|_{x=0} = -y^2\,\partial_y^2 - ky\,\partial_y.
+\]
+Expanding~\eqref{eq:recency_op}:
+$L_k\,u = -y^{2-k}(y^k u')' = -y^{2-k}(ky^{k-1}u' + y^k u'')
+= -ky\,u' - y^2 u''$.  Hence $L_k = \Delta_k|_{x=0}$ exactly.
+
+Under the Liouville normal form (\cref{rem:liouville_robin}),
+$L_k$ becomes the Schr\"odinger operator
+$-\partial_t^2 + V_0$ with potential $V_0 = (k{-}1)^2/4$
+on $[a,b] = [\log\epsilon,\,\log Y]$ with Robin conditions.  The
+eigenvalues are $\lambda_0 = 0$ and
+$\lambda_n = V_0 + (n\pi/L)^2$ for $n \geq 1$, and the eigenfunctions are
+given there.
+
+We did not choose the potential $V_0 = (k{-}1)^2/4$.  It arises from the conjugation that
+maps the Petersson-weighted operator to a constant-coefficient
+Schr\"odinger operator, so it follows from the restriction $L_k = \Delta_k|_{x=0}$.
+It equals $\tfrac14 - s(1{-}s)$ at $s = k/2$, where $s(1{-}s)$ is the
+Casimir eigenvalue of the weight-$k$ representation of
+$\mathrm{SL}(2,\RR)$.
+
+\medskip\noindent
+\textbf{Part~\ref{item:spectral_meas}: Spectral measure.}
+For $k > 1$ the weight-$k$ discrete series (of a cover of
+$\mathrm{SL}(2,\RR)$ when $k$ is not an integer)
+acts on $A^2_k(\HH)$, and its lowest-weight vector
+is a multiple of $(\tau+i)^{-k}$.  By Step~1 of
+\cref{thm:mock_modularity}, restriction to the imaginary axis
+identifies $A^2_k(\HH)$ with $\mathcal{H}_{K_k}(\RR_+)$ up to a
+constant and carries this vector to $v = K_k(\cdot, 1) = (y+1)^{-k}$.
+The dilations act by $(\pi_u f)(y) = e^{ku/2}f(e^u y)$, and the
+reproducing property gives
+\[
+  \langle \pi_u v,\, v\rangle_{\mathcal{H}_{K_k}} = (\pi_u v)(1)
+  = e^{ku/2}(e^u+1)^{-k} = \bigl(2\cosh\tfrac{u}{2}\bigr)^{-k}.
+\]
+Its Fourier transform is the spectral density of $u \mapsto \pi_u$
+in~$v$:
+\[
+  \hat\sigma(\xi)
+  = \frac{\abs{\Gamma(k/2+i\xi)}^2}{\Gamma(k)}
+  = B(k/2{-}i\xi,\,k/2{+}i\xi),
+\]
+which is Euler's beta integral.
+
+The Eichler kernel operator, in the
+log-uniform normalization $T_{\mathrm{PT}}$ of
+\cref{thm:rkhs_fidelity}, is the integral operator whose spectral
+symbol on the whole line is this function.  There it is a function of
+$L_k$ (\cref{rem:functional_calculus}).  On the bounded interval
+$[\epsilon,Y]$ the two operators no longer commute, and the ordering of
+the eigenvalues is proved directly
+(\cref{thm:rkhs_fidelity}\ref{item:full_hierarchy}).
+
+\medskip\noindent
+\textbf{Part~\ref{item:cohom}: Cohomological uniqueness.}
+The Eichler cohomology theorem attaches to a cusp form $g$ of
+weight~$2{-}k$ the class of its period cocycle,
+$g \mapsto [\gamma \mapsto r_g(\gamma,\tau)]$, where
+$r_g(\gamma,\tau) = \overline{\int_{\gamma^{-1}(i\infty)}^{i\infty}
+g(z)(z-\bar\tau)^{-k}\,dz}$ is the period integral.
+
+At integer weight $k \leq 0$, with coefficient module
+$V_{-k} = \CC[X]_{\leq -k}$, this is the classical isomorphism
+$M_{2-k} \oplus \overline{S_{2-k}} \cong
+H^1(\Gamma, V_{-k})$~\cite{eichler1957,shimura1959,diamond_shurman2005}.
+
+At $k = 3/2$ the period function involves
+$(z-\bar\tau)^{-3/2}$, which is not a polynomial, and the module becomes
+infinite-dimensional.  Knopp--Mawi~\cite{knoppmawi2010} prove
+$S_{2-k} \cong H^1(\Gamma, \mathcal{P})$ at every real weight, with
+$\mathcal{P}$ the module of holomorphic functions
+of polynomial growth.
+Raji~\cite{raji2009} extends the theory to generalized modular
+forms.  Neururer~\cite{neururer2018} gives a second proof, for
+$k \neq 1$, by the spectral theory of the automorphic Laplacian.
+
+The argument then goes in five steps.
+\begin{enumerate}[nosep]
+  \item The spectral decomposition of $L_k$ determines the
+    eigenvalues $\{\lambda_n\}$ and eigenfunctions $\{v_n\}$.
+  \item The Eichler kernel operator has its own eigenvalues
+    $\sigma_0 > \sigma_1 > \cdots > 0$, simple at every $L$
+    (\cref{thm:rkhs_fidelity}).  On the whole line it is
+    $\hat\sigma\bigl(\sqrt{L_k - V_0}\bigr)$.
+  \item The $\{\sigma_n\}$ determine the fidelity hierarchy
+    $F_n = \sigma_n/(\sigma_n + \lambda)$.
+  \item The period cocycle $[\gamma \mapsto r_g]$ is the obstruction
+    to modularity of a mock modular form~$f$.  By the Eichler
+    cohomology isomorphism,
+    $g$ is the \emph{unique} modular form whose period cocycle
+    matches $f$'s modularity defect.
+  \item The completion $\shadow = f + g^*$ is then determined, and
+    the hierarchy $F_0 > F_1 > \cdots$ follows from the simplicity of
+    the $\sigma_n$ and the monotonicity of $x \mapsto x/(x+\lambda)$.
+\end{enumerate}
+So a mock modular form has only one shadow and only one
+completion, and the fidelities come in this order
+and no other.
+
+\medskip\noindent
+\textbf{Part~\ref{item:selberg}: Continuous threshold.}
+By~\eqref{eq:recency_op} and the eigenvalue
+formula of \cref{rem:liouville_robin},
+$\lambda_1 = (k{-}1)^2/4 + \pi^2/L^2$.
+As $L \to \infty$, $\lambda_1 \to (k{-}1)^2/4$.  This is the
+bottom of the continuous spectrum of $\Delta_k$ on
+$\Gamma\backslash\HH$~\cite{selberg1965}: $\Delta_k y^s =
+-s(s{+}k{-}1)y^s$ equals $\bigl((k{-}1)^2/4 + r^2\bigr)y^s$ at
+$s = \tfrac{1-k}{2} + ir$.  In the normalization
+$\Delta_k + \tfrac{k}{2}(1-\tfrac{k}{2})$ used for Maass forms the same
+threshold is $1/4$ at every weight.
+
+For
+$k = 3/2$, it is $(k{-}1)^2/4 = 1/16 = 0.0625$.  The numerical
+agreement is one of continuous thresholds: $\lambda_1$ is an eigenvalue
+of a Sturm--Liouville problem on $[\epsilon, Y]$, not of the automorphic
+Laplacian.
+\end{proof}
+
+The next three statements say what this means for attention.  They separate what the kernel
+gives from what mock modularity gives.
+
+\begin{remark}[What the comparison rests on]
+\label{cor:not_analogy}
+The mock modular framework and the spectral analysis share one kernel
+and one operator:
+\begin{enumerate}[nosep]
+  \item the Eichler kernel is the reproducing kernel of the weight-$k$
+    discrete series on the imaginary axis
+    (\cref{thm:rkhs_pd,rem:plancherel});
+  \item $L_k = \Delta_k$ on functions of $y$
+    (\cref{thm:completion}\ref{item:restrict});
+  \item the Wiener filter reconstruction has a harmonic completion for
+    every prescribed shadow (\cref{thm:mock_modularity}).
+\end{enumerate}
+These three are theorems about the reconstruction.  None of them says that the attention
+of a trained model is an Eichler integral.
+The Eichler cohomology theorem adds uniqueness of shadow and completion
+when $f$ is mock modular (\cref{thm:completion}\ref{item:cohom}).  It
+does not apply to the reconstruction $\hat{f}^*$, whose defect class is
+zero: for attention outputs the shadow is an input, taken from the
+session data, and the link to mock modular forms is the shared kernel,
+not the cohomology.  The remaining
+empirical question is whether learned attention has the form of the Eichler
+kernel; this determines whether the
+framework governs within-session attention or only cross-session
+completion.  In five small models the single heads have no common weight, but the sum over all heads has this form
+in the distance between two tokens, with a weight near~$1$ and not $3/2$ (\cite{fitch2026shadow}, \S8.1).
+\end{remark}
+
+The next corollary is about every memory that regularizes in the RKHS of the Eichler
+kernel.  Such a memory looks for a function that is close to the data and has a small
+RKHS norm.  The measure on the recency axis that says what ``close'' means can be chosen,
+and the size of the fidelities depends on it.  For example, take $k = 3/2$, a history back to
+recency $1/100$ and $\lambda = 0.1$.  For the measure $y^{k-1}dy$ the first three fidelities
+are $0.92$, $0.79$ and $0.50$.  For the Petersson measure $y^{k-2}dy$ they are $0.997$,
+$0.977$ and $0.90$.  The numbers differ, and the order is the same.  The corollary says that
+this is always so.
+
+\begin{corollary}[The order of the fidelities]
+\label{cor:forced_arch}
+Let $k > 0$, $0 < \epsilon < Y$ and $\lambda > 0$.  Let $\mu$ be a measure on
+$[\epsilon,Y]$ with a positive continuous density, and let $T_\mu$ be the operator with
+the Eichler kernel on $L^2(\mu)$,
+\[
+  (T_\mu f)(y) = \int_\epsilon^Y (y+y')^{-k}\,f(y')\,d\mu(y'),
+\]
+with eigenvalues $\sigma_0 \geq \sigma_1 \geq \cdots$ and orthonormal eigenfunctions
+$\psi_0, \psi_1, \ldots$\,  For $u \in L^2(\mu)$ the problem
+\[
+  \min_{f \in \mathcal{H}_{K_k}}\
+  \|u - f\|^2_{L^2(\mu)} + \lambda\,\|f\|^2_{\mathcal{H}_{K_k}}
+\]
+has exactly one solution.  It is
+$f_\lambda = \sum_n F_n\,\langle u,\psi_n\rangle\,\psi_n$ with
+$F_n = \sigma_n/(\sigma_n+\lambda)$, and
+\[
+  F_0 > F_1 > F_2 > \cdots > 0.
+\]
+So every cross-session memory that regularizes in the RKHS of the Eichler kernel keeps
+the modes $\psi_n$ in this strict order, for every such measure, every history length and
+every~$\lambda$.  For the Petersson measure $\mu = \mu_k$ the operator is $T_{K_k}$.  For
+$d\mu = y^{k-1}dy$ it is unitarily equivalent to $T_{\mathrm{PT}}$, the convolution by
+$(2\cosh(u/2))^{-k}$ on $L^2([a,b],dt)$ with $[a,b] = [\log\epsilon,\log Y]$, and then every
+$\sigma_n$ lies below $\hat\sigma(0)$ and tends to it as $Y/\epsilon \to \infty$
+(\cref{thm:rkhs_fidelity}\ref{item:fejer_formula}).  The order follows from the total
+positivity of the Eichler kernel.
+\end{corollary}
+
+\begin{proof}
+Let $\rho$ be the density of~$\mu$.
+
+\emph{The operator.}  The kernel is continuous and symmetric, so $T_\mu$ is compact and
+self-adjoint.  By~\eqref{eq:laplace_rep},
+\[
+  \langle T_\mu f, f\rangle
+  = \frac{1}{\Gamma(k)}\int_0^\infty t^{k-1}\,
+    \Bigl|\int_\epsilon^Y e^{-yt}f(y)\,d\mu(y)\Bigr|^2\,dt \geq 0.
+\]
+If this is zero, the inner integral vanishes for all $t > 0$.  It is an analytic function
+of~$t$, so all its derivatives at $t = 1$ vanish, that is,
+$\int_\epsilon^Y y^m e^{-y}f(y)\rho(y)\,dy = 0$ for all $m \geq 0$.  Polynomials are dense
+in the continuous functions on $[\epsilon,Y]$, so $f\rho = 0$ almost everywhere, and
+$f = 0$.  So $T_\mu$ is positive and injective.  Then all $\sigma_n$ are positive, and the
+$\psi_n$ are an orthonormal basis of $L^2(\mu)$.
+
+\emph{The minimum.}  As in \cref{cor:rkhs_petersson}, the RKHS is the range of
+$T_\mu^{1/2}$, and $\|f\|_{\mathcal{H}_{K_k}} = \|T_\mu^{-1/2}f\|_{L^2(\mu)}$
+(\cite{bta2004}, Theorem~15).  The space and its norm depend on the kernel only, and not
+on~$\mu$.  Write $u = \sum_n u_n\psi_n$.  Each $f$ in the RKHS is
+$\sum_n \sigma_n^{1/2}h_n\psi_n$ with $\sum_n |h_n|^2 = \|f\|^2_{\mathcal{H}_{K_k}} < \infty$.
+The quantity to be minimized is then
+\[
+  \sum_n \Bigl(\bigl|u_n - \sigma_n^{1/2}h_n\bigr|^2 + \lambda\,|h_n|^2\Bigr).
+\]
+Each term is a quadratic function of $h_n$ with exactly one minimum, at
+$h_n = \sigma_n^{1/2}u_n/(\sigma_n+\lambda)$.  These $h_n$ are square-summable, because
+$\sigma_n^{1/2}/(\sigma_n+\lambda) \leq 1/(2\sqrt\lambda)$.  So the minimum is attained
+at exactly one~$f$, and its coefficient of $\psi_n$ is
+$\sigma_n^{1/2}h_n = F_n u_n$.
+
+\emph{The order.}  The map $f \mapsto \rho^{1/2}f$ is unitary from $L^2(\mu)$ to
+$L^2([\epsilon,Y],dy)$.  It carries $T_\mu$ to the operator with the kernel
+$\rho(y)^{1/2}(y+y')^{-k}\rho(y')^{1/2}$, which is continuous and symmetric.  This kernel
+is strictly totally positive, because $(y+y')^{-k}$ is
+(proof of \cref{thm:rkhs_fidelity}\ref{item:full_hierarchy}), and positive factors in $y$
+and in $y'$ do not change the sign of a minor.  By the Gantmacher--Krein
+theorem~\cite{gantmacher_krein1950} its eigenvalues are simple.  So
+$\sigma_0 > \sigma_1 > \cdots > 0$.  Since $x \mapsto x/(x+\lambda)$ is strictly
+increasing, $F_0 > F_1 > \cdots > 0$.
+
+\emph{The measure $y^{k-1}dy$.}  Here the kernel on $L^2(dy)$ is
+$y^{(k-1)/2}(y+y')^{-k}y'^{(k-1)/2}$.  Put $y = e^t$ and $y' = e^s$.  The map
+$h \mapsto e^{t/2}h(e^t)$ is unitary from $L^2([\epsilon,Y],dy)$ to $L^2([a,b],dt)$, and it
+carries this operator to the one with the kernel
+$e^{k(t+s)/2}(e^t+e^s)^{-k} = \bigl(2\cosh\tfrac{t-s}{2}\bigr)^{-k}$.  This is
+$T_{\mathrm{PT}}$.
+\end{proof}
+
+\begin{corollary}[The completion is unique]
+\label{cor:memory_completion}
+By Part~\ref{item:cohom}, the shadow $g$ is the unique modular form
+whose period cocycle matches the modularity defect of a mock modular
+context window~$f$.  So $g^*$ is the only Eichler integral of a modular form
+of weight $2-k$ that restores modularity: if $f + h^*$ is modular too, then
+$h$ has the period cocycle of~$g$, and $h = g$.  Therefore:
+\begin{enumerate}[nosep]
+  \item Among modular forms of weight $2-k$, the shadow is the only
+    cross-session signal whose Eichler integral restores the context to a
+    harmonic Maass form.
+  \item The completion $\shadow = f + g^*$ is the unique
+    harmonic Maass form with holomorphic part~$f$ and shadow~$g$.
+\end{enumerate}
+These statements assume that $f$ is mock modular.  For the
+reconstruction of \cref{thm:mock_modularity} the shadow is prescribed,
+and the pipeline approximates the session period integral
+of \cref{thm:unconditional_eichler} rather than~$g^*$.
+\end{corollary}
+
+We read the corollary as follows.  In this model, what is lost at a session boundary is the
+boundary term $g^*$, and the coefficients of~$f$ stay.  The shadow encodes what would have
+to be supplied at the start of the session to make the context coherent again.  This is a
+reading of the two items, and not a third statement.
+
+\begin{remark}[Physical meaning of the spectrum]
+\label{rem:spectrum_meaning}
+A session has $\tau_j = iy_j$ with the recency $y_j = e^{-\alpha(t_N - t_j)}$, so variation
+in $y$ is variation across session depth.  The eigenvalue $\lambda_n$ says how fast a mode
+$\phi_n$ of $L_k$ varies:
+\begin{itemize}[nosep]
+  \item $\phi_0 = \mathrm{const}$ is the recency-invariant
+    mode, the ground state of~$L_k$.
+  \item $\phi_n$ with small $\lambda_n$ varies slowly in $y$
+    (coarse cross-session structure).
+  \item $\phi_n$ with large $\lambda_n$ varies rapidly in $y$
+    (session-specific detail).
+\end{itemize}
+In the coordinate $\log y$, $\phi_n$ varies on the scale $\sim\lambda_n^{-1/2}$.
+
+By the Liouville normal form (\cref{rem:liouville_robin}),
+the eigenvalues are $\lambda_0 = 0$ and
+$\lambda_n = (k\!-\!1)^2\!/4 + (n\pi/L)^2$ for $n \geq 1$, where
+$L = \log(Y/\epsilon)$ is the \emph{log-recency span} of the history.
+For $k = 3/2$, $\epsilon = 0.01$, $Y = 1$ (so $L = \log 100
+\approx 4.61$):
+$\lambda_1 = \tfrac{1}{16} + (\pi/L)^2 \approx 0.53$,
+$\lambda_2 \approx 1.92$,
+$\lambda_3 \approx 4.25$.
+In particular, $\lambda_1 \geq (k\!-\!1)^2\!/4$ for all $L$.  For a longer history
+$\epsilon \to 0$ and $L \to \infty$, and the eigenvalues decrease toward the
+continuous-spectrum threshold $(k\!-\!1)^2\!/4$.
+
+The session embeddings have values in $\RR^d$, so $L_k$ acts
+componentwise on $L^2(X_{\epsilon,Y},\allowbreak d\mu_k;\allowbreak \RR^d)$.  All
+spectral statements (Parseval, tail bounds, gap
+coercivity) hold in the Hilbert direct sum, with $|c_n|^2$
+replaced by $\|c_n\|^2_{\RR^d}$.
+\end{remark}
+
+\begin{remark}[Liouville normal form and Robin boundary conditions]
+\label{rem:liouville_robin}
+The substitution $t = \log y$, $v(t) = y^{(k-1)/2}\,u(y)$
+transforms $L_k$ to the Schr\"odinger operator
+$-\partial_t^2 + (k\!-\!1)^2\!/4$ on
+$[a,b] = [\log\epsilon,\,\log Y]$.  The Neumann conditions
+$u'(\epsilon) = u'(Y) = 0$ say that $u$ is flat at both ends.  Since
+$u' = y^{-(k+1)/2}[v' - \tfrac{k-1}{2}\,v]$, they become the Robin conditions
+$v' = \tfrac{k-1}{2}\,v$ at both endpoints.  In the eigenvalue
+equation the Robin parameter cancels algebraically, and what is left is
+$\sin(\mu L) = 0$ with
+$\mu^2 = \lambda - (k\!-\!1)^2\!/4$.  This gives the exact spectrum
+$\lambda_n = (k\!-\!1)^2\!/4 + (n\pi/L)^2$ for $n \geq 1$,
+and $\lambda_0 = 0$.
+
+There are three families of functions here that are easy to confuse.  The first is the
+Robin eigenfunctions
+$v_n = \cos(n\pi(t\!-\!a)/L)
++ \tfrac{(k-1)L}{2n\pi}\sin(n\pi(t\!-\!a)/L)$, the modes of~$L_k$.  The second is the
+Neumann cosines $\phi_n = \cos(n\pi(t\!-\!a)/L)$, which serve as test
+functions in \cref{thm:rkhs_fidelity}.  (Here and there $\phi_n$ is the cosine, and not a mode
+of~$L_k$.)  They differ already for $n = 0$.  Write $U$ for the
+map $u \mapsto v$.  The Neumann constant $\phi_0 = 1$
+corresponds under $U^{-1}$ to $y^{-(k-1)/2}$ in $y$-coordinates.  The actual ground state
+of $L_k$ is $u_0 = 1$ (constant, eigenvalue
+$0$), and $U$ maps it to the Robin ground eigenfunction
+$v_0 = e^{(k-1)t/2}$.
+
+The third family is the eigenfunctions $\psi_n$ of the kernel
+operator.  At $k = 3/2$, $L = 4.605$ the overlaps
+$|\langle\phi_n,\psi_n\rangle|$ are $0.991$, $0.998$, $0.990$, $0.985$,
+$0.960$ for $n = 0,\dots,4$.  For long histories they fall as $L$ grows ($0.935$ and
+$0.912$ for $n = 0$ at $L = 30$ and $L = 100$).  The fidelities of
+\cref{thm:rkhs_fidelity} refer to the~$\psi_n$, not to the~$v_n$.
+
+For $n = 0$ the difference between $v_n$ and $\psi_n$ matters.  The overlap of $v_0$ with
+$\psi_0$ is $0.935$ at $L = 4.605$, and it falls as $L$ grows.  Write
+$\langle v, T(T+\lambda)^{-1}v\rangle/\|v\|^2$ for the fidelity of a
+function~$v$, and take $k = 3/2$, $\lambda = 0.1$.  For
+$T = T_{\mathrm{PT}}$ the recency-invariant $v_0$ has fidelity $0.891$ at
+$L = 4.605$, against $0.917$ for $\psi_0$ and $0.802$ for $v_1$.  Near
+$L = 8.5$ it falls below $v_1$, and it stays near $0.90$ as $L$ grows.
+For the unscaled $T_{K_k}$ on $L^2(d\mu_k)$ it is already below $v_1$ at
+$L = 4.605$ ($0.916$ against $0.924$).
+\end{remark}
+
+The next four statements are about the error of the discretized integral.  We expand
+it in the modes $\phi_n$ of~$L_k$ and ask which modes it can contain.
+
+The first of them bounds the error together with its first two derivatives.  The bound
+has a constant in front, and the size of this constant matters.  The error scale contains
+$e^{-2\pi Y}$, which is $0.0019$ for $Y = 1$.  A constant that grew like $e^{4\pi Y}$ would
+cancel the square of this term, and then the bound would say nothing.  The constant of the lemma is a
+polynomial in $Y$ and $1/\epsilon$, so this does not happen.
+
+\begin{lemma}[Graph-norm control of shadow residual]
+\label{lem:graph_norm}
+Let $R = \mathcal{G}_M - \mathcal{G}$ be the quadrature
+residual of \cref{thm:convergence} on $X_{\epsilon,Y}$.  Under the hypotheses of
+\cref{thm:convergence,lem:F_second_deriv} (extended to higher derivatives in
+\cref{sec:appendix_diff}):
+\[
+  \|R\|^2_{H^2_{L_k}}
+  \coloneqq \|R\|^2_{L^2_w} + \|L_k R\|^2_{L^2_w}
+  \lesssim \bigl(\delta^2 + e^{-2\pi Y} + e^{-2\pi/(N\epsilon)}\bigr)^2,
+\]
+and the same bound holds for the energy
+$\mathcal{E}[R] \coloneqq \int_\epsilon^Y |R'(y)|^2\,y^k\,dy$.  Here
+$N$ is the level of~$g$, and
+the implied constant depends on $k$, $\epsilon$, $Y$, and the
+cusp form~$g$ (through the derivative bounds $B_j$ of
+\cref{lem:F_second_deriv,sec:appendix_diff}).  Explicitly,
+\[
+  \|R\|^2_{L^2_w} + \mathcal{E}[R] + \|L_k R\|^2_{L^2_w}
+  \leq Q\,\bigl(\delta^2 + e^{-2\pi Y} + e^{-2\pi/(N\epsilon)}\bigr)^2
+\]
+with the constant
+\[
+  Q = |c_k|^2\,(Y-\epsilon)\,Y^k
+  \biggl(\frac{Q_k^2}{\epsilon^2} + k^2Q_{k+1}^2
+  + \frac{\bigl(k^2\,Y\,Q_{k+1} + k(k+1)\,Y^2\,Q_{k+2}\bigr)^2}{\epsilon^2}\biggr),
+\]
+where, for $p \geq k$,
+\[
+  Q_p = \frac{Y-\epsilon}{12}\,\zeta_p + \frac{C_g}{2\pi}\,\epsilon^{-p}
+  + \frac{C_gN}{2\pi}\,\epsilon^{k-p},
+  \qquad
+  \zeta_p = \frac{e^{-2\pi\epsilon}}{(2\epsilon)^{p}}
+  \Bigl(B_2 + \frac{p\,B_1}{\epsilon} + \frac{p(p+1)\,B_0}{4\epsilon^2}\Bigr),
+\]
+and $C_g$ is a constant with $|g(it)| \leq C_ge^{-2\pi t}$ and
+$|g(it)| \leq C_g\,t^{k-2}e^{-2\pi/(Nt)}$ for all $t > 0$.  With the series $B_j$ of
+\cref{lem:F_second_deriv},
+\[
+  Q \leq C_0\,(1+Y)^{k+7}\,(1+1/\epsilon)^{2k+14},
+\]
+where $C_0$ depends only on $k$, $N$ and~$g$.  So the constant is at most polynomial in
+$Y$ and $1/\epsilon$, and it does not absorb the two exponentials.
+\end{lemma}
+
+\begin{proof}
+We write $S = \delta^2 + e^{-2\pi Y} + e^{-2\pi/(N\epsilon)}$.  If $g = 0$ there is nothing to
+prove, so let $g \neq 0$.  The proof has five steps: a family of residuals that contains $R$
+and its derivatives, the derivatives, a bound for each residual at every point, the three
+integrals, and the size of the constant.
+
+\emph{Step 1: the residuals $R_p$.}  For $p \geq 0$ put
+$F_p(t,y) = \overline{g(it)}\cdot i^{1-k}\cdot(t+y)^{-p}$, so that $F = F_k$, and
+\[
+  R_p(y) = \sum_j F_p(y_j,y)\,\Delta y_j^{\mathrm{trap}} - \int_0^\infty F_p(t,y)\,dt
+  \qquad (y > 0).
+\]
+Then $R = c_kR_k$.  The proof of \cref{thm:convergence} uses the two bounds
+$|g(it)| \leq C_ge^{-2\pi t}$ and $|g(it)| \leq C_g\,t^{k-2}e^{-2\pi/(Nt)}$.  Both hold for
+all $t > 0$ with one constant~$C_g$.  The first holds for $t \geq 1$ by the expansion at
+$i\infty$, and the second for $t \leq 1$ by the expansion at the cusp~$0$.  On the other
+range each follows from the other one, because $t^{2-k}e^{2\pi/(Nt)}e^{-2\pi t}$ is bounded
+for $t \geq 1$ and $t^{k-2}e^{-2\pi/(Nt)}e^{2\pi t}$ is bounded for $t \leq 1$.  So $g(it)$ is
+integrable on $(0,\infty)$, and the integral converges because
+$|F_p(t,y)| \leq |g(it)|\,y^{-p}$.
+
+\emph{Step 2: derivatives.}  We have $\partial_yF_p = -p\,F_{p+1}$.  The sum is finite, so
+we can differentiate it term by term.  We can also differentiate under the integral sign.
+For $y \geq y_0 > 0$ we have $|\partial_yF_p(t,y)| \leq p\,|g(it)|\,y_0^{-p-1}$, and this
+bound is integrable in $t$ and does not depend on~$y$.  So $R_p$ is differentiable for
+$y > 0$, and
+\[
+  R_p' = -p\,R_{p+1}.
+\]
+Hence $R' = -k\,c_kR_{k+1}$ and $R'' = k(k+1)\,c_kR_{k+2}$.  With
+$L_kR = -y^2R'' - ky\,R'$ this gives
+\[
+  L_kR = c_k\bigl(k^2\,y\,R_{k+1} - k(k+1)\,y^2\,R_{k+2}\bigr).
+\]
+So it is enough to bound $R_k$, $R_{k+1}$ and $R_{k+2}$ on $[\epsilon,Y]$.
+
+\emph{Step 3: a bound for $R_p$ at each point.}  Let $p \geq k$ and
+$y \in [\epsilon,Y]$.  We split the integral at $\epsilon$ and~$Y$, as in
+\cref{thm:convergence}.
+
+On the main interval we need the second $t$-derivative.  As in \cref{lem:mixed_partials},
+the Leibniz rule and $|g^{(j)}(it)| \leq B_je^{-2\pi t}$ give, for $t \in [\epsilon,Y]$,
+\[
+  |\partial_t^2F_p(t,y)| \leq
+  \bigl(B_2 + 2p\,B_1(t+y)^{-1} + p(p+1)\,B_0(t+y)^{-2}\bigr)(t+y)^{-p}e^{-2\pi t}
+  \leq \zeta_p,
+\]
+because $t + y \geq 2\epsilon$ and $t \geq \epsilon$.  The trapezoidal estimate is proved in
+\cref{lem:diff_trap} for every function with a continuous second derivative.  It bounds
+the difference of the sum and $\int_\epsilon^YF_p\,dt$ by
+$\frac{Y-\epsilon}{12}\,\zeta_p\,\delta^2$.
+
+On the tail $t \geq Y$ we have $(t+y)^{-p} \leq y^{-p} \leq \epsilon^{-p}$, so
+\[
+  \Bigl|\int_Y^\infty F_p\,dt\Bigr|
+  \leq C_g\,\epsilon^{-p}\int_Y^\infty e^{-2\pi t}\,dt
+  = \frac{C_g}{2\pi}\,\epsilon^{-p}\,e^{-2\pi Y}.
+\]
+Near the cusp, $t \leq \epsilon$, we use $p \geq k \geq 0$.  Since $t + y \geq t$ and
+$t + y \geq \epsilon$, we have $(t+y)^{-p} \leq t^{-k}\epsilon^{k-p}$, so
+$|F_p(t,y)| \leq C_g\,\epsilon^{k-p}\,t^{-2}e^{-2\pi/(Nt)}$.  The function $t^{-2}e^{-c/t}$
+is the derivative of $e^{-c/t}/c$.  With $c = 2\pi/N$ this gives
+\[
+  \Bigl|\int_0^\epsilon F_p\,dt\Bigr|
+  \leq \frac{C_gN}{2\pi}\,\epsilon^{k-p}\,e^{-2\pi/(N\epsilon)}.
+\]
+Each of $\delta^2$, $e^{-2\pi Y}$ and $e^{-2\pi/(N\epsilon)}$ is at most~$S$.  So
+\[
+  |R_p(y)| \leq Q_p\,S \qquad (p \geq k,\ \epsilon \leq y \leq Y).
+\]
+
+\emph{Step 4: the three integrals.}  The norm is
+$\|u\|^2_{L^2_w} = \int_\epsilon^Y|u|^2\,y^{k-2}\,dy$.  On $[\epsilon,Y]$ we have
+$y^{k-2} \leq Y^k/\epsilon^2$ and $y^k \leq Y^k$, because $k \geq 0$.  By Steps 2 and~3 we
+have $|R| \leq |c_k|\,Q_kS$, $|R'| \leq |c_k|\,k\,Q_{k+1}S$ and
+$|L_kR| \leq |c_k|\bigl(k^2YQ_{k+1} + k(k+1)Y^2Q_{k+2}\bigr)S$ on $[\epsilon,Y]$.  So
+\begin{align*}
+  \|R\|^2_{L^2_w} &\leq |c_k|^2Q_k^2\,S^2\,(Y-\epsilon)\,Y^k/\epsilon^2,\\
+  \mathcal{E}[R] &\leq |c_k|^2k^2Q_{k+1}^2\,S^2\,(Y-\epsilon)\,Y^k,\\
+  \|L_kR\|^2_{L^2_w} &\leq
+  |c_k|^2\bigl(k^2YQ_{k+1} + k(k+1)Y^2Q_{k+2}\bigr)^2S^2\,(Y-\epsilon)\,Y^k/\epsilon^2.
+\end{align*}
+The sum of the three right sides is $Q\,S^2$.  This is the explicit inequality, and it
+contains the two bounds of the first sentence.
+
+\emph{Step 5: the constant is at most polynomial.}  First we bound the coefficients $b_n$
+of~$g$.  The function $y^{(2-k)/2}\,|g(x+iy)|$ is continuous on $\HH$, and $\Gamma_0(N)$ leaves
+it unchanged, because $g$ has weight $2-k$ and a multiplier of absolute value~$1$.  It tends
+to $0$ at every cusp, because $g$ is a cusp form.  So it is bounded on $\HH$ by some~$M_g$.
+Since $b_ne^{-2\pi ny} = \int_0^1g(x+iy)\,e^{-2\pi inx}\,dx$, the choice $y = 1/n$ gives
+Hecke's bound $|b_n| \leq e^{2\pi}M_g\,n^{(2-k)/2}$ (\cite{iwaniec1997}, Ch.~5).  The exponent
+is at most~$1$, because $k \geq 0$.  So $|b_n| \leq A\,n$ with $A = e^{2\pi}M_g$.
+
+Now let $|b_n| \leq A\,n^r$ with any integer $r \geq 0$.  We claim that
+\[
+  B_j \leq A\,(2\pi)^j\,(r+j)!\,\Bigl(1 + \frac{1}{2\pi\epsilon}\Bigr)^{r+j+1}.
+\]
+Put $x = e^{-2\pi\epsilon}$ and $s = r+j$.  Then
+$B_j \leq A\,(2\pi)^j\sum_{n\geq1}n^sx^{n-1}$.  We have
+$n^s \leq n(n+1)\cdots(n+s-1)$, and
+$\sum_{n\geq1}n(n+1)\cdots(n+s-1)\,x^{n-1} = s!\,(1-x)^{-s-1}$, which is the $s$-th
+derivative of the geometric series.  Finally $1 - e^{-u} \geq u/(1+u)$ for $u \geq 0$, so
+$(1-x)^{-1} \leq 1 + 1/(2\pi\epsilon)$.
+
+Put $W = 1+Y$, $E = 1+1/\epsilon$ and $\beta_j = A\,(2\pi)^j\,(r+j)!$.  Then $W \geq 1$,
+$E \geq 1$, $1/\epsilon \leq E$ and $B_j \leq \beta_jE^{r+j+1}$.  We bound the constants one
+after the other.  In $\zeta_p$ each of the three terms in the bracket is at most its
+coefficient times $E^{r+3}$, and $(2\epsilon)^{-p} \leq 2^{-p}E^p$.  So
+\[
+  \zeta_p \leq z_p\,E^{p+r+3},
+  \qquad z_p = 2^{-p}\bigl(\beta_2 + p\,\beta_1 + \tfrac14\,p(p+1)\,\beta_0\bigr).
+\]
+In $Q_p$ we have $Y-\epsilon \leq W$, $\epsilon^{-p} \leq E^p$ and
+$\epsilon^{k-p} \leq E^{p-k}$.  So
+\[
+  Q_p \leq \kappa_p\,W\,E^{p+r+3},
+  \qquad \kappa_p = \frac{z_p}{12} + \frac{C_g\,(1+N)}{2\pi}.
+\]
+In $Q$ we have $(Y-\epsilon)\,Y^k \leq W^{k+1}$ and $Y \leq W$.  The three terms in the
+bracket are then at most $\kappa_k^2$, $k^2\kappa_{k+1}^2$ and
+$\bigl(k^2\kappa_{k+1} + k(k+1)\kappa_{k+2}\bigr)^2$, each times $W^6E^{2k+2r+12}$.  So
+\[
+  Q \leq C_0\,(1+Y)^{k+7}\,(1+1/\epsilon)^{2k+2r+12},
+  \qquad
+  C_0 = |c_k|^2\Bigl(\kappa_k^2 + k^2\kappa_{k+1}^2
+  + \bigl(k^2\kappa_{k+1} + k(k+1)\kappa_{k+2}\bigr)^2\Bigr).
+\]
+With $r = 1$ this is the bound of the lemma.  If the coefficients are bounded, as for
+$g(\tau) = \eta(24\tau)$, we can take $r = 0$, and the exponent of $1+1/\epsilon$ is
+$2k+12$.
+\end{proof}
+
+The constant $Q$ is safe, and it is far from sharp.  For example, take
+$g(\tau) = \eta(24\tau)$, which has $N = 576$ and $C_g = 1$, and $k = 3/2$,
+$\epsilon = 0.01$, $Y = 1.5$ and $80$ equal steps.  Then $S = 0.34$, and almost all of it is
+the cusp term $e^{-2\pi/(N\epsilon)}$.  The left side of the explicit inequality is $0.43$,
+and $Q\,S^2$ is $3.1\times10^{25}$.  So the lemma says how the error depends on $\delta$, $Y$
+and~$\epsilon$.  As a number its bound is of no use.
+
+\begin{theorem}{Spectral concentration of shadow error}{spectral_concentration}
+Expand $R = \sum_n c_n \phi_n$ in the orthonormal eigenbasis of $L_k$.
+Then for every $\Lambda > 0$:
+\begin{equation}
+  \label{eq:spectral_tail}
+  \sum_{\lambda_n > \Lambda} |c_n|^2
+  \leq \Lambda^{-1}\,\mathcal{E}[R]
+  \lesssim \Lambda^{-1}\,
+    \bigl(\delta^2 + e^{-2\pi Y} + e^{-2\pi/(N\epsilon)}\bigr)^2.
+\end{equation}
+If moreover $R'(\epsilon) = R'(Y) = 0$, so that $R$ lies in the domain
+of~$L_k$, then
+$\sum_{\lambda_n > \Lambda} |c_n|^2
+\leq \Lambda^{-2}\,\|R\|^2_{H^2_{L_k}}$.
+\end{theorem}
+
+\begin{proof}
+The form domain of the Neumann operator is all of
+$H^1([\epsilon,Y])$, with no boundary condition, and there
+$\mathcal{E}[R] = \sum_n \lambda_n|c_n|^2$.  Dropping the terms with
+$\lambda_n \leq \Lambda$ gives the first bound.  For $R$ in the domain
+of~$L_k$, Parseval gives $\|L_k R\|^2 = \sum_n \lambda_n^2
+|c_n|^2$.  Restricting to $\lambda_n > \Lambda$:
+\[
+  \sum_{\lambda_n > \Lambda} |c_n|^2 \leq
+  \Lambda^{-2} \sum_{\lambda_n > \Lambda} \lambda_n^2 |c_n|^2
+  \leq \Lambda^{-2} \|L_k R\|^2
+  \leq \Lambda^{-2} \|R\|^2_{H^2_{L_k}}.
+\]
+Now combine this with \cref{lem:graph_norm}.  The endpoint condition cannot be
+dropped from the second bound.  For $R(y) = y$ on $[0.01, 1]$ at
+$k = 3/2$ the ratio of its two sides is $8.9$ at
+$\Lambda = 3\times10^3$ and grows with~$\Lambda$.
+\end{proof}
+
+The quadrature error is smooth, and the bound says that little of it
+sits in high modes.  It is a statement about the \emph{quadrature}.
+Which modes survive \emph{regularization} is a separate question, and
+\cref{thm:rkhs_fidelity} answers it: the Wiener filter is low-pass.
+It keeps the low modes of the kernel operator (identity, stable behavioral patterns) and
+suppresses the high modes (episodic detail, session-specific content).  This is the sense
+in which identity survives forgetting and
+yesterday's conversation does not.
+
+\begin{corollary}[Gap-protected stability of the ground state]
+\label{cor:gap_stability}
+Let $\mathcal{H}_{\mathrm{harm}} = \ker L_k = \mathrm{span}\{\phi_0\}$
+and $\lambda_1 > 0$ the first positive eigenvalue.  Then for every
+$R \in H^1([\epsilon,Y])$:
+\begin{equation}
+  \label{eq:gap_coercivity}
+  \|P_{\mathcal{H}_{\mathrm{harm}}^\perp} R\|^2
+  \leq \lambda_1^{-1}\,\mathcal{E}[R],
+\end{equation}
+and $\mathcal{E}[R] = \langle L_k R, R\rangle_w$ when $R$ lies in the
+domain of~$L_k$.
+The spectral gap makes non-harmonic excitation expensive in defect
+energy.  Small shadow errors produce small non-harmonic mass.  The bound
+says nothing about the recency-invariant component of~$R$, which has zero energy.
+\end{corollary}
+
+\begin{proof}
+$\mathcal{E}[R] = \sum_{n \geq 1} \lambda_n |c_n|^2
+\geq \lambda_1 \sum_{n \geq 1} |c_n|^2
+= \lambda_1\,\|P_{\mathcal{H}_{\mathrm{harm}}^\perp} R\|^2$.
+\end{proof}
+
+\begin{corollary}[Spectral hierarchy of reconstruction error]
+\label{cor:spectral_hierarchy}
+Let $R = \sum_{n \geq 0} c_n \phi_n \in H^1([\epsilon,Y])$ be the
+reconstruction residual, with $\|R\|_{L^2_w} \leq \eta$ and $\mathcal{E}[R] \leq \eta^2$.  Then:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item Per-mode decay: for each $n \geq 1$,
+    $|c_n| \leq \lambda_n^{-1/2}\,\eta$; if $R$ lies in the domain
+    of~$L_k$, also $|c_n| \leq \lambda_n^{-1}\,\|L_k R\|_w$.
+  \item Collective non-harmonic bound:
+    $\sum_{n \geq 1}|c_n|^2 \leq \lambda_1^{-1}\,\eta^2$
+    (\cref{cor:gap_stability}).
+  \item Effective cutoff:
+    $\sum_{\lambda_n > \Lambda}|c_n|^2 \leq \eta^2/\Lambda$.  A mesh of
+    width $\delta$ in $\log y$ resolves modes up to
+    $\Lambda^* \sim \delta^{-2}$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+(i): from $\mathcal{E}[R] = \sum \lambda_n|c_n|^2$ we get
+$|c_n| \leq \lambda_n^{-1/2}\mathcal{E}[R]^{1/2}$.  In the domain of~$L_k$
+use $\|L_k R\|^2 = \sum \lambda_n^2|c_n|^2$ in the same way.
+(ii): \cref{cor:gap_stability}.
+(iii): \cref{thm:spectral_concentration}.
+\end{proof}
+
+The per-mode bound says that the error in each high mode is small, so reconstruction
+accuracy \emph{increases} with the eigenvalue.  The reason is that the quadrature residual is
+smooth and has limited high-frequency content.  The ground state ($\lambda_0 = 0$) has no
+such improved bound.  It satisfies only $|c_0| \leq \eta$, comparable
+to the lowest non-harmonic modes.
+
+So the distribution of the error does not decide which component is preferentially
+recovered.  The \emph{optimization criterion} decides it, and the component is the top
+eigenmode of the kernel operator, not the ground state of~$L_k$.
+
+The kernel operator orders its modes strictly, and the reason is a property of the Eichler
+kernel.  It is \emph{strictly totally positive}: every determinant made of its values at
+ordered points is positive.  For example, take $k = 1$, the recencies
+$\frac12, 1$ for the rows and $\frac14, 1$ for the columns.  The values of $1/(y+y')$ are
+$\frac43, \frac23$ in the first row and $\frac45, \frac12$ in the second, and the
+determinant is $\frac23 - \frac8{15} = \frac2{15}$.  By a theorem of Gantmacher and Krein,
+a continuous symmetric kernel with this property on a compact interval has positive
+eigenvalues, no two of them equal, and its $n$-th eigenfunction $\psi_n$ changes sign exactly
+$n$ times.
+
+The reconstruction keeps the fraction $F_n = \sigma_n/(\sigma_n+\lambda)$ of the mode
+$\psi_n$, its \emph{fidelity}, where $\sigma_n$ is the eigenvalue and $\lambda > 0$ the
+regularization.  So the order of the eigenvalues is the order in which the modes are kept.
+
+The theorem also has a part about simpler functions, the cosines~$\phi_n$.  Their Rayleigh
+quotients can be computed from one integral.  At $k = 3/2$ and $L = 4.605$ they are $1.09$
+for the constant $\phi_0$ and $0.39$ for~$\phi_1$, close to $\sigma_0 = 1.11$ and
+$\sigma_1 = 0.39$.
+
+\begin{theorem}{RKHS fidelity hierarchy}{rkhs_fidelity}
+Let $k > 0$, and let $T = T_{\mathrm{PT}}$ be the Eichler kernel
+operator in the log-uniform normalization of \cref{prop:rkhs_lowpass}:
+the operator on $L^2([a,b],dt)$, $[a,b] = [\log\epsilon,\,\log Y]$,
+with kernel $K(t-s)$, $K(u) = (2\cosh(u/2))^{-k}$.  Let
+$\sigma_0 \geq \sigma_1 \geq \cdots$ be its eigenvalues,
+$\hat\sigma(\xi) = |\Gamma(k/2 + i\xi)|^2/\Gamma(k)$ its spectral
+symbol, $\phi_n(t) = \cos(n\pi(t-a)/L)$ the Neumann cosines (an
+orthogonal basis of $L^2([a,b])$), and $\bar\sigma(\phi_n) =
+\langle T\phi_n,\phi_n\rangle/\|\phi_n\|^2$ their Rayleigh quotients.
+
+\begin{enumerate}[label=(\alph*)]
+\item\label{item:ground_unconditional}
+  \textbf{Dominance of the constant test function (unconditional).}
+  $\bar\sigma(\phi_0) > \bar\sigma(\phi_1)$ for all
+  $0 < \epsilon < Y$ and $k > 0$.
+
+\item\label{item:full_hierarchy}
+  \textbf{Full hierarchy.}
+  The eigenvalues are simple, $\sigma_0 > \sigma_1 > \cdots > 0$, so
+  the RKHS-optimal Wiener-filter fidelity of the $n$-th
+  eigenmode~$\psi_n$ of~$T$,
+  \begin{equation}
+    \label{eq:wiener}
+    F_n = \frac{\sigma_n}{\sigma_n + \lambda},
+  \end{equation}
+  is strictly monotone decreasing in~$n$ for every
+  $\lambda > 0$ and every $L > 0$.  The \emph{identity component} of a
+  history is its projection onto~$\psi_0$, which can be chosen positive
+  on $[a,b]$.  It is preserved with the highest fidelity: $F_0 > F_n$ for
+  all $n \geq 1$.
+
+\item\label{item:fejer_formula}
+  \textbf{Fej\'er formula and progressive resolution.}
+  For $n \geq 1$, the Rayleigh quotients decompose as
+  \begin{equation}
+    \label{eq:fejer_decomp}
+    \bar\sigma(\phi_n)
+    = \tfrac{2}{L}\!\int_0^L K(u)
+      \bigl[\cos\!\tfrac{n\pi u}{L}(L\!-\!u)
+      - \tfrac{L}{n\pi}\sin\!\tfrac{n\pi u}{L}\bigr]du.
+  \end{equation}
+  Each $\sigma_n$ is continuous and strictly increasing in~$L$, with
+  $\sigma_n \to 0$ as $L \to 0$ and $\sigma_n \to \hat\sigma(0)$ as
+  $L \to \infty$.  For $\lambda < \hat\sigma(0)$ define the
+  \emph{resolution threshold} $L_n^*(\lambda)$
+  as the minimum $L$ such that $F_n \geq \tfrac{1}{2}$, that is,
+  $\sigma_n(L_n^*) = \lambda$.  Then
+  $L_0^* < L_1^* < L_2^* < \cdots$: the spectral bands resolve
+  in strict order, with identity first.  Beyond moderate~$L$, more
+  history does not sharpen the identity--episode gap;
+  it extends fidelity to progressively higher modes.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+The Neumann cosines are test functions; they are eigenfunctions neither
+of $T$ nor of the conjugated $L_k$ (\cref{rem:liouville_robin}).
+
+\medskip\noindent\textbf{Part~\ref{item:ground_unconditional}:
+Dominance of the constant test function.}
+Via the product-to-sum decomposition
+\[
+  \phi_n(\tau)\phi_n(\sigma)
+  = \tfrac{1}{2}\bigl[\cos\tfrac{n\pi(\tau-\sigma)}{L}
+  + \cos\tfrac{n\pi(\tau+\sigma-2a)}{L}\bigr]
+\]
+and the substitution $u = \tau - \sigma$, the Rayleigh
+quotient $\bar\sigma(\phi_n)$ equals
+$(I_1(n) + I_2(n))/(2\|\phi_n\|^2)$, where
+$I_1(n) = 2\int_0^L K(u)\cos\tfrac{n\pi u}{L}\,(L-u)\,du$ is the
+Fej\'er form and
+\[
+  I_2(n) = -\frac{2L}{n\pi}\int_0^L K(u)\sin\tfrac{n\pi u}{L}\,du
+  \quad\text{for } n \geq 1,
+  \qquad I_2(0) = I_1(0).
+\]
+
+With $\|\phi_0\|^2 = L$ and $\|\phi_n\|^2 = L/2$ for $n \geq 1$ this
+is~\eqref{eq:fejer_decomp}, and
+$\bar\sigma(\phi_0) = \tfrac2L\int_0^L K(u)(L-u)\,du$.
+The difference $\bar\sigma(\phi_0) - \bar\sigma(\phi_1)$ is
+$\tfrac2L\int_0^L K(u)\,D(u)\,du$ where
+\[
+  D(u) = (L-u)\bigl(1 - \cos\tfrac{\pi u}{L}\bigr)
+  + \tfrac{L}{\pi}\sin\tfrac{\pi u}{L}.
+\]
+Since $1 - \cos\theta \geq 0$ and $\sin\theta > 0$ for
+$\theta \in (0, \pi)$, $D(u) > 0$ on $(0, L)$.  With $K > 0$,
+the integral is strictly positive.  No conditions on
+$\epsilon$, $Y$, or~$k$ are required.
+
+\medskip\noindent\textbf{Part~\ref{item:full_hierarchy}:
+Full fidelity hierarchy.}
+We show first that the kernel is strictly totally positive.  By~\eqref{eq:laplace_rep}
+and Andr\'eief's identity, for $y_1 < \cdots < y_m$ and
+$y'_1 < \cdots < y'_m$,
+\[
+  \det\bigl[(y_i+y'_j)^{-k}\bigr]
+  = \Gamma(k)^{-m}\!\!\int\limits_{0<r_1<\cdots<r_m}\!\!
+    \det\bigl[e^{-y_ir_l}\bigr]\,\det\bigl[e^{-y'_jr_l}\bigr]
+    \prod_l r_l^{k-1}\,dr > 0,
+\]
+because both determinants are nonzero with the sign
+$(-1)^{m(m-1)/2}$.  With $y = e^t$, $y' = e^s$ we have
+$K(t-s) = e^{kt/2}\,(e^t+e^s)^{-k}\,e^{ks/2}$, and positive factors in
+$t$ and in $s$ do not change the sign of a minor.
+
+By the
+Gantmacher--Krein theorem~\cite{gantmacher_krein1950}, a continuous
+symmetric kernel all of whose minors are positive has positive simple
+eigenvalues on a compact interval, with respect to any measure with
+positive continuous density, and $\psi_n$ has exactly $n$ zeros in the
+open interval.  So
+$\sigma_0 > \sigma_1 > \cdots > 0$ for every $L > 0$ and $k > 0$, and
+$x \mapsto x/(x+\lambda)$ is strictly increasing.
+
+The statement is about the eigenmodes of~$T$.  It fails for the
+Neumann cosines: the filter applied to $\phi_n$ has diagonal
+$\sum_j \frac{\sigma_j}{\sigma_j + \lambda}
+|\langle\phi_n,\psi_j\rangle|^2/\|\phi_n\|^2$, and at $k = 3/2$,
+$\lambda = 0.1$, $L = 0.3$ this is $5.9\times10^{-6}$ for $n = 2$ and
+$3.5\times10^{-5}$ for $n = 3$.
+
+\medskip\noindent\textbf{Part~\ref{item:fejer_formula}:
+Fej\'er formula and progressive resolution.}
+The decomposition~\eqref{eq:fejer_decomp} was derived in
+Part~\ref{item:ground_unconditional}.
+
+\emph{Monotonicity in $L$.}
+For $L < L'$ the operator on the shorter interval is a compression of
+the one on the longer, so $\sigma_n(L) \leq \sigma_n(L')$ by the
+min-max principle.  If equality held, some eigenfunction of the longer
+operator with positive eigenvalue would vanish on
+$(L, L']$; but such an eigenfunction is analytic, hence would be zero.
+
+\emph{Limits.}  We have $\sigma_n(L) \leq L\,K(0) \to 0$ as $L \to 0$.  The
+operator is a compression of convolution by $K$ on $L^2(\RR)$, whose
+norm is $\sup\hat\sigma = \hat\sigma(0)$.  For the other direction take
+$\varphi$ in an $(n{+}1)$-dimensional space of smooth functions on
+$[0,1]$ vanishing at the ends.  The rescaled
+functions $\varphi((t-a)/L)$ have Rayleigh quotients tending to
+$\hat\sigma(0)$ uniformly, because their Fourier transforms concentrate
+at $\xi = 0$.  So $\sigma_n(L) \to \hat\sigma(0)$ by min-max.
+
+\emph{Thresholds.}  They exist when $\lambda < \hat\sigma(0)$, and
+$\sigma_{n+1} < \sigma_n$ gives $L_n^* < L_{n+1}^*$.
+
+Numerically, for $k = 3/2$ (where $\hat\sigma(0) = 1.694$) and
+$\lambda = 0.1$: $L_0^* \approx 0.28$, $L_1^* \approx 2.36$,
+$L_2^* \approx 4.59$, $L_3^* \approx 6.82$, which is approximately $2.2$
+units of $L$ per additional resolved mode.  Every $F_n$ tends to
+$\hat\sigma(0)/(\hat\sigma(0)+\lambda) = 0.944$, not to~$1$.  The gap
+$F_0 - F_1$ rises to $0.69$ at $L \approx 0.9$, where
+only the leading mode is resolved, and then falls ($0.12$ at $L = 4.6$,
+$0.06$ at $L = 6.9$) as more modes are resolved.
+\end{proof}
+
+In days: if the recency halves every 30 days, a history of $D$ days has
+$L = D\log2/30$, and the four thresholds are histories of about 12, 102, 199 and 295 days.
+
+\begin{remark}[Design specification for memory architectures]
+\label{rem:design_spec}
+Part~\ref{item:fejer_formula} gives a testable design
+specification: a memory system is a \emph{progressive spectral
+scanner}, and its resolution improves with the history length~$L$.
+At small~$L$, at most the leading mode (identity) is resolved.
+As $L$ grows, successive spectral bands cross the
+resolution threshold $F_n \geq \tfrac{1}{2}$ at computable
+values $L_n^*(k, \lambda)$.  So the content of the shadow extends
+from identity to behavioral patterns to episodic detail.
+
+The regularization $\lambda$ controls the overall compression
+level: a larger $\lambda$ (fewer tokens) raises all thresholds, and
+fewer modes are resolved at any given~$L$.  The
+Euler beta identity enters through the spectral symbol
+$\hat\sigma(\xi) = |\Gamma(k/2 + i\xi)|^2/\Gamma(k)$,
+which is Euler's integral of 1730.  Its value $\hat\sigma(0)$ is the limit of every
+$\sigma_n$ as the history grows, so the thresholds exist for $\lambda < \hat\sigma(0)$.
+\end{remark}
+
+\begin{corollary}[Progressive spectral resolution]
+\label{cor:progressive_resolution}
+For each spectral mode $n \geq 0$ and regularization
+$0 < \lambda < \hat\sigma(0)$, define the \emph{resolution threshold}
+\begin{equation}
+  \label{eq:resolution_threshold}
+  L_n^*(\lambda) = \min\{L > 0 : F_n(L,\lambda) \geq \tfrac{1}{2}\}.
+\end{equation}
+Then $L_0^* < L_1^* < L_2^* < \cdots\,$: the $n$-th spectral band
+resolves when the log-recency span exceeds $L_n^*$.  The number of resolved modes
+$\#\{n : F_n \geq \tfrac{1}{2}\}$ is non-decreasing in~$L$
+and non-increasing in~$\lambda$.
+\end{corollary}
+
+\begin{proof}
+By \cref{thm:rkhs_fidelity}\ref{item:full_hierarchy}, for fixed~$L$,
+$F_n > F_{n+1}$ for all~$n$.  By
+\cref{thm:rkhs_fidelity}\ref{item:fejer_formula}, $F_n(L,\lambda)$
+is continuous and strictly increasing in~$L$ from $0$ to
+$\hat\sigma(0)/(\hat\sigma(0)+\lambda) > \tfrac12$.  The threshold
+$L_n^*$ is therefore
+well-defined.  Since
+$F_{n+1}(L_n^*,\lambda) < F_n(L_n^*,\lambda) = \tfrac{1}{2}$, the
+$(n+1)$-th mode has not yet reached threshold at $L_n^*$, so
+$L_{n+1}^* > L_n^*$.  The counting statement follows from the
+monotonicity of $F_n$ in $L$ and in~$\lambda$.
+\end{proof}
+
+\noindent
+\Cref{tab:fidelity} shows the progressive scan with numerically computed fidelities for
+$k = 3/2$ and $\lambda = 0.1$.  Each row is one history.  In the second row the recency
+varies by a factor of~$14$, and modes 0 and~1 are resolved.  Going down a column, the
+fidelity of a mode grows with the length of the history.
+
+\begin{table}[htbp]
+\centering\smallskip
+\caption{Progressive spectral resolution at $k = 3/2$,
+  $\lambda = 0.1$.  The column $F_n$ gives Wiener-filter fidelity for mode~$n$;
+  a mode is \emph{resolved} when $F_n \geq 1/2$.}
+\label{tab:fidelity}
+\begin{tabular}{ccccccc}
+  \toprule
+  $L$ & $e^L$ & $F_0$ & $F_1$ & $F_2$ & $F_3$
+  & resolved bands \\
+  \midrule
+  $0.69$ & $2$    & $0.71$ & $0.03$ & $0.00$ & $0.00$ & $1$ \\
+  $2.66$ & $14$   & $0.89$ & $0.57$ & $0.13$ & $0.02$ & $2$ \\
+  $4.61$ & $100$  & $0.92$ & $0.79$ & $0.50$ & $0.19$ & $3$ \\
+  $6.91$ & $1000$ & $0.93$ & $0.87$ & $0.74$ & $0.51$ & $4$ \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\noindent
+Approximately $2.2$ units of $L$ (a factor of about nine in the recency
+ratio $e^L$) are required per additional resolved spectral mode.
+
+\begin{remark}[Two independent axes of memory quality]
+\label{rem:two_axes}
+Memory quality depends on two independent quantities.  The \emph{history span}
+$L = \log(Y/\epsilon)$ controls spectral resolution: how many modes
+are resolvable at a given regularization~$\lambda$.  The
+\emph{session count}~$N$ within that span controls reconstruction
+accuracy: how faithfully each resolved mode is captured.  Up to truncation, the error is
+$O(\delta^2)$ in the mesh $\delta$ of the points~$y_j$
+(\cref{thm:convergence}), or exponentially small in $1/h$ with $h = L/N$ for sessions equally
+spaced in time, that is, on a mesh uniform in $\log y$ (\cref{rem:exp_convergence}).
+
+The span decides how many bands are resolved.  Suppose a system remembers the last
+$10$ sessions with perfect fidelity and forgets everything before them.  It
+resolves at most one or two spectral bands ($L \approx 2$).  Another
+system has sparse but temporally deep coverage, a few sessions per
+order of magnitude in recency.  It resolves many bands.  Exponential
+convergence means that a small number of sessions, equally spaced in time, suffices for high
+accuracy within each band.  But more sessions at the same depth do not add
+spectral resolution.  Only a wider span does.
+\end{remark}
+
+On this bounded temporal domain, the RKHS optimization preserves the
+identity component, the projection onto the leading mode $\psi_0$ of the
+kernel operator, with highest fidelity (\cref{thm:rkhs_fidelity}).  The
+mode $\psi_0$ is positive: it weights the whole history with one sign.
+It is not the ground state $v_0$ of~$L_k$, the recency-invariant mode,
+whose fidelity falls below that of $v_1$ for long histories
+(\cref{rem:liouville_robin}).
+Higher modes are preserved with strictly decreasing fidelity.
+
+This is an ordinary fact in mathematical form: one may forget what was said yesterday
+without ceasing to be the same speaker.  The reason is that the natural optimization criterion
+treats the lowest-frequency content as least expendable.  By \emph{identity} we always mean
+the projection onto~$\psi_0$ here, and not a richer psychological or
+philosophical notion.
+
+It remains to say where the symbol $\hat\sigma$ comes from, and why the kernel damps
+fast variation more than slow variation.  For this we look at the whole half-line, a
+history without ends, where both operators can be computed on powers of~$y$.
+
+\begin{proposition}{The RKHS kernel is spectrally low-pass}{rkhs_lowpass}
+On $\RR_{>0}$, the Mellin powers $y^s$ satisfy:
+\begin{enumerate}[label=(\roman*),nosep]
+  \item $L_k(y^s) = -s(s+k-1)\,y^s$
+    \quad (eigenvalue $-s(s+k-1)$, positive for
+    $-(k-1) < s < 0$);
+  \item $\int_0^\infty (y+y')^{-k}\,y'^{s+k-2}\,dy'
+    = B(s+k-1,\, 1-s)\,y^{s-1}$
+    \quad for $-(k-1) < s < 1$,
+\end{enumerate}
+where $B$ is the Euler beta function.  The kernel operator in~(ii)
+does not preserve the Mellin eigenspace $y^s$: it maps
+$y'^{s+k-2}$ to $y^{s-1}$, shifting the exponent.  The correct
+simultaneous diagonalization requires the logarithmic half-density
+conjugation $y = e^t$, $Uf(t) = e^{(k-1)t/2}f(e^t)$, which
+transforms $L_k$ to $-\partial_t^2 + (k-1)^2/4$, together with the
+symmetric rescaling $y^{1/2}(y+y')^{-k}y'^{1/2}$ of the kernel on
+$L^2(d\mu_k)$, which $U$ transforms
+to convolution by $(2\cosh(t/2))^{-k}$ with
+Fourier symbol proportional to $|\Gamma(k/2 + i\xi)|^2$, a
+positive decreasing function of spectral frequency~$|\xi|$.
+
+This explains why the RKHS of \cref{thm:rkhs_pd} preferentially
+reconstructs low-frequency content: the kernel is a smoothing spectral
+multiplier of the recency operator.  On $[\epsilon, Y]$, exact
+commutation is broken by boundary conditions: the Neumann
+eigenfunctions $\phi_n$ are not Mellin powers.  The
+restriction to $[\epsilon, Y]$ is a compression of the
+whole-line convolution operator, so its eigenvalues lie below
+$\hat\sigma(0)$ and increase with the interval.  That they stay simple
+and ordered is a property of the kernel itself, its strict total
+positivity (\cref{thm:rkhs_fidelity}\ref{item:full_hierarchy}).
+
+The spectral tail bound and gap coercivity
+(\cref{cor:gap_stability}) are proved directly on $[\epsilon, Y]$
+without invoking the beta identity; this proposition provides the
+operator-theoretic explanation for why the RKHS geometry has the
+low-pass property those results formalize.
+\end{proposition}
+
+\begin{proof}
+\emph{Part~(i).}  $L_k(y^s) = -y^{2-k}\frac{d}{dy}(y^k \cdot sy^{s-1})
+= -y^{2-k}\cdot s(k+s-1)y^{k+s-2} = -s(s+k-1)\,y^s$.  The product $s(s+k-1)$ is negative
+exactly when $s$ lies between $0$ and $-(k-1)$.
+
+\emph{Part~(ii).}  Substitute $y' = yv$.  The integral becomes
+$y^{s-1}\int_0^\infty v^{s+k-2}(1+v)^{-k}\,dv$.  Put $p = s+k-1$ and $r = 1-s$, so that
+this is $y^{s-1}\int_0^\infty v^{p-1}(1+v)^{-p-r}\,dv$.  The substitution $v = u/(1-u)$
+turns the integral into $\int_0^1u^{p-1}(1-u)^{r-1}\,du = B(p,r)$, which is Euler's beta
+integral.  It converges exactly when $p > 0$ and $r > 0$, that is, for $-(k-1) < s < 1$.
+The same holds for complex $p$ and $r$ with positive real parts
+(\cite{dlmf2024}, \S5.12).
+
+\emph{The map $U$.}  It is unitary from $L^2(\RR_{>0},d\mu_k)$ to $L^2(\RR,dt)$, because
+with $y = e^t$ we have
+$\int_{\RR}e^{(k-1)t}\,|f(e^t)|^2\,dt = \int_0^\infty|f(y)|^2\,y^{k-2}\,dy$.  Its inverse is
+$(U^{-1}h)(y) = y^{-c}\,h(\log y)$ with $c = (k-1)/2$.
+
+\emph{The operator $L_k$.}  Write $D = y\,\frac{d}{dy} = \frac{d}{dt}$.  Then
+$y^2f'' = D^2f - Df$, so $L_kf = -y^2f'' - kyf' = -(D^2 + 2cD)f$.  For $f = e^{-ct}h$ we
+have $Df = e^{-ct}(h' - ch)$ and $D^2f = e^{-ct}(h'' - 2ch' + c^2h)$, so
+$L_kf = e^{-ct}(-h'' + c^2h)$.  Multiplying by $e^{ct}$ gives
+$UL_kU^{-1}h = -h'' + \tfrac14(k-1)^2\,h$.
+
+\emph{The kernels.}  Let an operator on $L^2(d\mu_k)$ have the kernel $A(y,y')$, so that
+it maps $f$ to $\int_0^\infty A(y,y')\,f(y')\,y'^{k-2}\,dy'$.  Put $y = e^t$, $y' = e^s$ and
+$f = U^{-1}h$.  Then $y'^{k-2}\,dy' = e^{(k-1)s}\,ds$ and $f(y') = e^{-cs}h(s)$, so the
+conjugate operator has the kernel $e^{c(t+s)}A(e^t,e^s)$ on $L^2(dt)$.  Now
+$e^t + e^s = 2e^{(t+s)/2}\cosh\frac{t-s}{2}$.  For the rescaled kernel
+$A = y^{1/2}(y+y')^{-k}y'^{1/2}$ the powers of $e^{(t+s)/2}$ are $(k-1) + 1 - k = 0$, and
+$\bigl(2\cosh\frac{t-s}{2}\bigr)^{-k}$ remains.  Without the rescaling the factor
+$e^{-(t+s)/2}$ remains as well (\cref{def:three_ops}).
+
+\emph{The symbol.}  The function $\kappa(u) = (2\cosh(u/2))^{-k}$ is integrable, because it
+decays like $e^{-k|u|/2}$.  Convolution by $\kappa$ multiplies the Fourier transform by
+$\hat\sigma(\xi) = \int_{\RR}\kappa(u)\,e^{-i\xi u}\,du$.  Put $v = e^u$.  Then
+$\kappa(u) = v^{k/2}(1+v)^{-k}$ and $du = dv/v$, so by Part~(ii) with
+$p = k/2 - i\xi$ and $r = k/2 + i\xi$
+\[
+  \hat\sigma(\xi) = \int_0^\infty v^{k/2-i\xi-1}(1+v)^{-k}\,dv
+  = \frac{\Gamma(k/2-i\xi)\,\Gamma(k/2+i\xi)}{\Gamma(k)}
+  = \frac{|\Gamma(k/2+i\xi)|^2}{\Gamma(k)}.
+\]
+This is positive.  It decreases in $|\xi|$, because
+$|\Gamma(x+i\xi)|^2 = \Gamma(x)^2\prod_{n\geq0}\bigl(1+\xi^2/(x+n)^2\bigr)^{-1}$ for $x > 0$
+(\cite{dlmf2024}, \S5.8), and each factor decreases.  For example, at $k = 3/2$ the symbol
+is $1.69$ at $\xi = 0$, $0.30$ at $\xi = 1$ and $0.019$ at $\xi = 2$.
+\end{proof}
+
+\begin{remark}[Functional calculus: $T_{K_k}$ as a function of $L_k$]
+\label{rem:functional_calculus}
+In this remark $T_{K_k}$ denotes the operator $T_{\mathrm{PT}}$ of
+\cref{prop:rkhs_lowpass}, with the rescaled kernel.  The unscaled kernel
+operator on $L^2(d\mu_k)$ does not commute with $L_k$.
+
+On the whole line, after the Liouville conjugation, the Fourier transform on~$\RR$
+diagonalizes $L_k$ and $T_{K_k}$ simultaneously.  The multiplier of $L_k$ is
+$\xi^2 + (k\!-\!1)^2/4$, and that of $T_{K_k}$ is
+$\hat\sigma(\xi) = |\Gamma(k/2 + i\xi)|^2/\Gamma(k)$.
+Since $\hat\sigma$ is a decreasing function of~$|\xi|$, the spectral
+mapping theorem gives
+$T_{K_k} = \hat\sigma\!\bigl(\sqrt{L_k - (k\!-\!1)^2/4}\bigr)$
+as an operator identity on~$L^2(\RR)$, and the eigenvalue ordering
+of~$T_{K_k}$ follows from that of~$L_k$.  So on the line the kernel \emph{is} a spectral
+function of the recency operator.  On the
+bounded interval $[\epsilon, Y]$ the boundary conditions break exact commutation, but total
+positivity (\cref{thm:rkhs_fidelity}\ref{item:full_hierarchy}) shows that the
+ordering persists at every truncation level.
+
+On $[a,b] = [\log\epsilon,\,\log Y]$ no differential operator takes the
+place of~$L_k$, unless $k = 1$.  Let $0 < k \neq 1$ and
+$\mathcal{L} = \sum_{j \leq m} c_j(t)\,\partial_t^j$ with $c_j$ smooth on
+$[a,b]$.  If $\mathcal{L}$ commutes with $T_{K_k}$ on $C^\infty([a,b])$, then $\mathcal{L}$ is a
+multiple of the identity.  Here is the proof.  Functions with compact support in $(a,b)$ give
+$\mathcal{L}_tK(t-s) = \mathcal{L}^*_sK(t-s)$, with
+$K(u) = (2\cosh(u/2))^{-k}$ and the formal transpose~$\mathcal{L}^*$.  Look at all
+solutions $\mathcal{L}$ of this equation of order at most~$m$.  They form a vector space
+over~$\CC$, which is
+stable under differentiation of the~$c_j$ (apply $\partial_t + \partial_s$).  Its dimension
+is finite: $K$ is singular at $\pm i\pi$, so it solves no linear
+equation with constant coefficients, and the identity at $m+1$ suitable~$s$
+determines the~$c_j$ from finitely many of their derivatives there.  Unless all $c_j$ are
+constant, the space therefore contains $e^{\kappa t}P(\partial_t)$ with
+$\kappa \neq 0$, or $tP(\partial_t) + Q(\partial_t)$, with a polynomial
+$P \neq 0$.  Then $P(\partial_z)$ annihilates $(1-e^{-\kappa z})K(z)$ or
+$zK(z)$, so this product is entire.  But $(z-i\pi)^kK(z)$ is analytic and not
+zero at~$i\pi$, where the other factor has at most a simple zero, so $k = 1$.
+There remains the case that all $c_j$ are constant.  For $m \geq 1$, integration by parts gives
+$T_{K_k}\mathcal{L}f - \mathcal{L}T_{K_k}f = c_mf^{(m-1)}(b)\,K(t-b)$ if
+$f = 0$ near~$a$ and $f^{(j)}(b) = 0$ for $j < m-1$.  So $c_m = 0$.
+\end{remark}
+
+\begin{remark}[The spectral symbol as a spectral density]
+\label{rem:plancherel}
+The symbol $\hat\sigma(\xi) = |\Gamma(k/2 + i\xi)|^2/\Gamma(k)$ is the
+spectral density of the dilation subgroup in the lowest-weight vector
+of the weight-$k$ discrete series
+(\cref{thm:completion}\ref{item:spectral_meas}).  It decays like
+$|\xi|^{k-1}e^{-\pi|\xi|}$.
+
+The Plancherel density of
+$\mathrm{SL}(2,\RR)/\mathrm{SO}(2)$ is a different function.  It is
+$|c(\xi)|^{-2} \propto \xi\tanh\pi\xi$, and it increases
+(Helgason~\cite{helgason1984}).
+
+The fidelity hierarchy is a property of
+the representation attached to the weight, and not
+an artifact of the construction: any memory system
+that regularizes in the RKHS of the Eichler kernel produces this ordering
+(\cref{cor:forced_arch}).
+\end{remark}
+
+\begin{remark}[The $c$-function as scattering matrix]
+\label{rem:scattering}
+A spherical function $\varphi_\lambda$ is an eigenfunction of the hyperbolic Laplacian that
+depends only on the distance~$r$ from one point.  Here $\lambda$ is a frequency and not the
+regularization.  Far out, $\varphi_\lambda$ looks like two waves that run in opposite
+directions, and the Harish-Chandra $c$-function gives their amplitudes:
+$\varphi_\lambda(r) \sim
+e^{-r/2}\bigl(c(\lambda)e^{i\lambda r}
++ c(-\lambda)e^{-i\lambda r}\bigr)$ as $r \to \infty$.  The ratio
+$c(-\lambda)/c(\lambda)$ of incoming to outgoing amplitudes is a
+scattering phase (Gurarie~\cite{gurarie1992}, Ch.~VI--VII).  It is a
+different object from the symbol~$\hat\sigma$.
+
+The parallel with
+shadow injection is an analogy.  Injection at position~0
+supplies the boundary condition that determines how spectral modes
+propagate into the new session.
+\end{remark}
+
+
+%% =======================================================================
+\section{The Measure Deformation Bridge}
+\label{sec:measure_bridge}
+%% =======================================================================
+
+The theory and the implementation use the same kernel, but not the same operator.  The
+theory describes the Eichler kernel operator $T_K$ on
+$L^2([\epsilon,Y], d\mu_k)$.  The implementation computes the eigenvalues of
+$T_{\mathrm{PT}}$, which is convolution by $(2\cosh((t{-}s)/2))^{-k}$ on $L^2([a,b], dt)$.
+Neither of them is the recency operator $L_k$, the restriction of $\Delta_k$ to
+functions of $y$ alone (\cref{thm:completion}).
+
+The two operators have different eigenvalues.  For example, take $k = 3/2$ and a history back
+to recency $1/100$.  The largest eigenvalue is $29.5$ for the theory and $1.11$ for the
+implementation.  But a fidelity table computed with the second operator gives lower
+bounds for the first (\cref{cor:conservative}).  To show this we connect the two by a family of
+operators with one parameter.  The fidelity hierarchy holds along the whole family.
+
+\begin{definition}[Three operators]
+\label{def:three_ops}
+Fix $k > 1$, $0 < \epsilon < Y = 1$, $L = \log(Y/\epsilon)$,
+$[a,b] = [\log\epsilon, 0]$.
+
+\textbf{Op.~1:} $T_K$ on $L^2([\epsilon,Y], y^{k-2}dy)$.  Kernel
+$(y{+}y')^{-k}$.  The \textbf{theory's operator}.
+
+\textbf{Op.~2:} $T_{\mathrm{PT}}$ on $L^2([a,b], dt)$.  Kernel
+$(2\cosh((t{-}s)/2))^{-k}$.  The \textbf{implementation's operator}.
+
+\textbf{Op.~3:} $UT_K U^{-1}$ on $L^2([a,b], dt)$.  Kernel
+$e^{-(t+s)/2}(2\cosh((t{-}s)/2))^{-k}$.  Unitarily equivalent
+to~Op.~1 via the Liouville unitary $U$.
+\end{definition}
+
+At $k = 3/2$, $L = 4.605$ the eigenvalues of Op.~1 are
+$29.5, 4.26, 0.95, 0.22, 0.05$, and those of Op.~2 are
+$1.11, 0.39, 0.10, 0.023, 0.005$.  Both lists are strictly ordered.
+The kernels of Op.~3 and Op.~2 differ only by two factors, a function of $t$ and a function of~$s$.  This
+is the bridge identity $UT_KU^{-1} = D\,T_{\mathrm{PT}}\,D$ with $D = e^{-t/2}$.  Numerically
+it holds to machine precision ($< 10^{-15}$).
+
+Now we put this factor in gradually.  In this section $\alpha$ is the parameter of the family,
+and not the decay constant of the recency.  We call the factor $e^{-\alpha t}$ the
+\emph{tilt}.  At the newest session it is always~$1$.  At a session of recency $1/100$ it is
+$1$ for $\alpha = 0$, $10$ for $\alpha = 1/2$ and $100$ for $\alpha = 1$.  So a larger
+$\alpha$ gives the old end of the history more weight.
+
+\begin{definition}[Measure deformation family]
+\label{def:deformation}
+For $\alpha \in [0,1]$, define $T_\alpha$ on
+$L^2([a,b], e^{-\alpha t}\,dt)$ by
+$(T_\alpha f)(t) = \int_a^b (2\cosh((t{-}s)/2))^{-k}\,
+f(s)\,e^{-\alpha s}\,ds$.
+\end{definition}
+
+Each $T_\alpha$ is self-adjoint and compact, because its kernel is continuous
+and symmetric, and it is positive by \cref{thm:rkhs_pd}.  At the two ends of the family we
+have $T_0 = T_{\mathrm{PT}}$ and $T_1 \cong T_K$, where $\cong$ means unitarily equivalent
+(here via the Liouville transform).
+
+The theorem says that the hierarchy holds for every tilt.  The reason is the strict total
+positivity of the kernel.  The tilt multiplies the kernel by a positive function of~$t$ and a
+positive function of~$s$, and this does not change the sign of any determinant.  For example,
+multiply the two rows of a $2\times2$ matrix by $2$ and $3$, and its two columns by $2$
+and~$3$.  Then the determinant is multiplied by~$36$, and its sign stays the same.
+
+Part~(iv) is about long histories.  Without a tilt every eigenvalue tends to the same number
+$\hat\sigma(0)$, which is $1.69$ at $k = 3/2$.  With a tilt it grows without bound.
+
+\begin{theorem}{Hierarchy invariance under measure deformation}{hierarchy_invariance}
+For every $\alpha \in [0,1]$, $\lambda > 0$, $k > 1$:
+\begin{enumerate}[label=(\roman*),nosep]
+\item $\sigma_0(\alpha) > \sigma_1(\alpha) > \cdots > 0$
+  (eigenvalue ordering preserved).
+\item $F_n(\alpha) = \sigma_n/(\sigma_n+\lambda)$: $F_0 > F_1 > \cdots$
+  (fidelity ordering preserved).
+\item $\sigma_n(\alpha)$ is strictly increasing in~$\alpha$
+  (theory eigenvalues dominate implementation eigenvalues).
+\item As $L \to \infty$ with $n$ fixed,
+  $\sigma_n(0) \to \hat\sigma(0)$, while $\sigma_n(\alpha) \to \infty$
+  for every $\alpha > 0$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(i) We have $T_\alpha \cong D_\alpha T_0 D_\alpha$ on $L^2([a,b],dt)$, where
+$D_\alpha = e^{-\alpha t/2}$ is a positive function.  The kernel of
+$T_0$ is strictly totally positive
+(proof of \cref{thm:rkhs_fidelity}\ref{item:full_hierarchy}), and the
+factors $D_\alpha(t)$, $D_\alpha(s)$ do not change the sign of any
+minor.  By the Gantmacher--Krein theorem~\cite{gantmacher_krein1950}
+the eigenvalues are positive and simple.  This holds for every real
+$\alpha$ and every $k > 0$.
+
+(ii) The function $x/(x+\lambda)$ is strictly increasing.
+
+(iii) For $\alpha < \alpha'$ put $D = D_{\alpha'-\alpha}$ and let $A$
+denote $D_\alpha T_0D_\alpha$, which is injective.  Then
+$T_{\alpha'} \cong DAD$, and $DAD$ has the eigenvalues of
+$A^{1/2}D^2A^{1/2} = A + A^{1/2}(D^2-1)A^{1/2}$.  Since $D^2 > 1$ on
+$[a,0)$, the second term is strictly positive, and Weyl
+monotonicity~\cite{bhatia1997} is strict.
+
+(iv) The case $\alpha = 0$ is
+\cref{thm:rkhs_fidelity}\ref{item:fejer_formula}.  For $\alpha > 0$,
+\cref{prop:reflection} gives
+$\sigma_n(\alpha) = e^{\alpha L}\sigma_n(-\alpha)$.  Here
+$\sigma_n(-\alpha)$ is positive and nondecreasing in $L$, because the
+shorter interval $[-L,0]$ gives a compression of the longer one.
+\end{proof}
+
+\begin{corollary}[Conservative fidelity tables]
+\label{cor:conservative}
+$F_n(T_{\mathrm{PT}}) \leq F_n(T_K)$ for all $n$: fidelity tables
+computed from the implementation operator are conservative lower
+bounds on the Petersson-space fidelities.
+\end{corollary}
+
+\noindent
+This is part~(iii) at the two ends of the family, since $x/(x+\lambda)$ increases with~$x$.
+For example, at $k = 3/2$, $L = 4.605$ and $\lambda = 0.1$ the fidelity $F_1$ is $0.795$ for
+$T_{\mathrm{PT}}$ and $0.977$ for~$T_K$.
+
+Now read the history backwards, so that the oldest and the newest session change places.  The
+convolution kernel depends only on the distance between $t$ and~$s$, so it stays the same.
+The tilt $e^{-\alpha t}$ becomes $e^{\alpha t}$, up to a constant factor.  So $\alpha$ and
+$-\alpha$ give the same eigenvalues up to this factor.  For $\alpha = 1$ and $L = 4.605$ it is
+$e^L \approx 100$.
+
+\begin{proposition}{Reflection symmetry}{reflection}
+Extending the family to $\alpha \in \RR$, the interval reflection
+$R : t \mapsto -(t + L)$ preserves the convolution kernel and gives
+\begin{equation}
+  \sigma_n(T_{\alpha}) = e^{\alpha L}\cdot\sigma_n(T_{-\alpha})
+  \label{eq:reflection}
+\end{equation}
+for all $n$, all $k > 0$.
+\end{proposition}
+
+\begin{proof}
+$R$ preserves $K(t{-}s) = (2\cosh((t{-}s)/2))^{-k}$, which is even in
+$t{-}s$.  Under $R$ the weight changes as $e^{-\alpha t} \mapsto e^{\alpha(t+L)} =
+e^{\alpha L}\cdot e^{\alpha t}$.  On $L^2([a,b],dt)$ the map $R$ is
+unitary.  So $R\,D_\alpha T_0 D_\alpha R = e^{\alpha L}\,
+D_{-\alpha}T_0D_{-\alpha}$, and the eigenvalues satisfy
+$\sigma_n(T_\alpha) = e^{\alpha L}\cdot\sigma_n(T_{-\alpha})$.
+\end{proof}
+
+All eigenvalues grow with~$\alpha$, but not by the same factor.  The ratio
+$\sigma_0/\sigma_1$ says how far mode~$0$ stands out from the other modes.  Without a tilt it
+goes to~$1$ on long histories, because all $\sigma_n(0)$ have the same limit.  With a tilt it
+does not.
+
+\begin{proposition}{Ground-state gap amplification}{gap_amplify}
+Let $\rho_L(\alpha) = \sigma_0(\alpha)/\sigma_1(\alpha)$ be the gap
+ratio on an interval of length~$L$.
+\begin{enumerate}[label=(\roman*),nosep]
+\item $\rho_L(-\alpha) = \rho_L(\alpha)$.
+\item $\rho_L(0) \to 1$ as $L \to \infty$, while for every
+  $\alpha \neq 0$ the limit of $\rho_L(\alpha)$ exists and exceeds~$1$.
+\end{enumerate}
+So for every $\alpha \neq 0$ the measure amplifies the gap,
+$\rho_L(\alpha) > \rho_L(0)$, once $L$ is large enough.
+\end{proposition}
+
+\begin{proof}
+(i) is \cref{prop:reflection}.  The first half of (ii) is
+\cref{thm:hierarchy_invariance}(iv).  For the second half let
+$\alpha > 0$, which suffices by~(i).  By \cref{prop:reflection},
+$e^{-\alpha L}\sigma_n(\alpha)$ is the $n$-th eigenvalue of the operator
+on $L^2([-L,0],dt)$ with kernel
+$H(t,s) = e^{\alpha(t+s)/2}K(t-s)$.  On $L^2((-\infty,0],dt)$ this
+kernel is Hilbert--Schmidt, since
+$\iint e^{\alpha(t+s)}K(t-s)^2\,dt\,ds \leq K(0)^2/\alpha^2$.  Its
+truncations to $[-L,0]$ converge to it in Hilbert--Schmidt norm.  So
+$e^{-\alpha L}\sigma_n(\alpha)$ converges to the $n$-th eigenvalue $s_n$
+of a compact operator.  That operator is injective and positive, so
+$s_1 > 0$.  Its kernel is strictly positive, so $s_0$ is simple by
+Jentzsch's theorem.  Hence
+$\rho_L(\alpha) \to s_0/s_1 > 1$.
+\end{proof}
+
+\noindent
+\textbf{Observation.}  Numerically $\rho_L$ is strictly increasing on
+$[0,1]$ at every length tried, not only for large~$L$.  It was computed on a grid of
+$21$ values of $\alpha$, for all $12$ pairs with
+$k \in \{1.1, 1.5, 2.5, 4\}$ and $L \in \{1, 4.6, 10\}$.  We do not have
+a proof of this.  At $k = 3/2$, $L = 4.605$ the ratio rises from $2.87$
+at $\alpha = 0$ (implementation) to $6.92$ at $\alpha = 1$ (theory), a
+factor of~$2.4$.  At $L = 80$ it is $1.01$ at $\alpha = 0$ and $6.86$ at
+$\alpha = 1$.
+
+\begin{remark}[The ground state of $L_k$ and the continuous threshold]
+\label{rem:complementary}
+The recency operator has one mode that lies apart from the others.  Write an eigenvalue of
+$L_k$ as $V_0 + \xi^2$ with $V_0 = (k{-}1)^2/4$, so that $\xi$ is a frequency.  The ground
+state of $L_k$ has $\lambda_0 = 0 < V_0$.  So it lies below the continuous threshold~$V_0$,
+with imaginary spectral parameter $\xi_0 = i(k{-}1)/2$.  The higher modes lie above it, with
+$\xi_n = n\pi/L$ real.
+
+Both cases appear in Bargmann's
+classification~\cite{bargmann1947}.  There a weight-$k$ vector with
+$\lambda = V_0 + \xi^2$ has Casimir eigenvalue $\tfrac14 + \xi^2$.  For
+real~$\xi$ this is the principal series.  At $\xi_0$ it is
+$\tfrac{k}{2}(1-\tfrac{k}{2})$, the reducibility point, and the vector is
+the lowest-weight vector of weight~$k$.  The reason is that a function constant in $\tau$ is
+holomorphic, so the lowering operator annihilates it.
+
+The gap $\lambda_1 - \lambda_0 > (k{-}1)^2/4$ holds for every~$L$, and it isolates
+the recency-invariant mode.  The identity component is isolated by a
+different fact, the simplicity of~$\sigma_0$
+(\cref{thm:hierarchy_invariance}(i)), which holds for every measure in
+the family.
+\end{remark}
+
+\noindent
+The next table shows the five largest eigenvalues along the family.  The first row is the
+implementation, and the last row is the theory.
+
+\begin{center}\small
+\begin{tabular}{@{}crrrrrcc@{}}
+\toprule
+$\alpha$ & $\sigma_0$ & $\sigma_1$ & $\sigma_2$ & $\sigma_3$ &
+  $\sigma_4$ & $\sigma_0/\sigma_1$ \\
+\midrule
+0.0 & 1.110 & 0.387 & 0.101 & 0.023 & 0.005 & 2.87 \\
+0.2 & 1.859 & 0.607 & 0.159 & 0.037 & 0.008 & 3.06 \\
+0.5 & 4.768 & 1.190 & 0.311 & 0.073 & 0.016 & 4.01 \\
+0.8 & 13.88 & 2.485 & 0.603 & 0.143 & 0.032 & 5.58 \\
+1.0 & 29.50 & 4.263 & 0.947 & 0.224 & 0.050 & 6.92 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent All values are at $k = 3/2$, $L = 4.605$, computed with $N = 600$--$800$ points.  The
+eigenvalue ordering was verified at 21 values of $\alpha \in [-3, 2]$.  With $T_3$ for Op.~3,
+the bridge identity holds with an error
+$\norm{T_3 - DT_{\mathrm{PT}}D}/\norm{T_3} < 10^{-15}$.
+
+
+%% =======================================================================
+\section{Positional Encoding and the Inner--Outer Factorization}
+\label{sec:rope}
+%% =======================================================================
+
+The main paper puts all sessions on the imaginary axis, where $\Re(\tau) = 0$.  It
+leaves open what the real coordinate $x$ stands for.  This section gives a reading: $x$ is the
+variable of the positional encoding.  What we prove is less.  Each frequency of the encoding
+gives an inner function on~$\HH$, and multiplication by it keeps the norm of the Hardy space
+(\cref{thm:rope_inner}).  That $x$ stands for position is a reading of this, and not a
+theorem.  The main paper also asks whether the geometric frequencies of the encoding lead to
+modular structure.  That question stays open (\cref{cor:rope_x}).
+
+Rotary positional encoding (RoPE) turns pairs of coordinates of a vector by angles
+proportional to the position~$x$ of its token.  The $\ell$-th pair turns by $\omega_\ell x$.  For
+$\omega_\ell = 1$, for example, the token at position~$3$ is turned by $3$ radians.  This is
+multiplication by the phase $e^{i\omega_\ell x}$, which changes the direction and never the
+length.  Now replace $x$ by a complex number $z$ in the upper half-plane.  The size of
+$e^{i\omega_\ell z}$ is $e^{-\omega_\ell\Im z}$.  At height~$0$ it is~$1$, and for
+$\omega_\ell = 1$ and height $\Im z = 1$ it is $0.37$.  A bounded analytic function on $\HH$ with
+size~$1$ at almost every point of the real line is called an \emph{inner function}.
+
+The \emph{Hardy space} $H^2(\HH)$ consists of the analytic functions on $\HH$ that are
+square-integrable on all horizontal lines, with a common bound.  $H^\infty(\HH)$ consists of the
+bounded ones.  Each nonzero function in $H^2(\HH)$ is an inner factor times an \emph{outer
+factor}, and its size on the real line determines the outer factor up to a constant phase.  The
+theorem reads the inner factor as position and the outer factor as content.
+
+\begin{theorem}{RoPE as inner function}{rope_inner}
+Each RoPE frequency $\theta_\ell(z) = e^{i\omega_\ell z}$ with
+$\omega_\ell = \mathrm{base}^{-2\ell/d}$ satisfies
+$\abs{\theta_\ell(x)} = 1$ for all $x \in \RR$: it is an inner
+function on~$\HH$, an element of $H^\infty(\HH)$
+(Hoffman~\cite{hoffman1962}, Ch.~5).  By the Beurling--Lax
+theorem~\cite{beurling1949}, for a signal $f = \theta F$ with $F$ outer
+in $H^2(\HH)$:
+\begin{enumerate}[label=(\alph*),nosep]
+  \item The inner factor $\theta = \prod_\ell \theta_\ell$ generates
+    the shift-invariant subspace $\theta \cdot H^2$ encoding
+    \emph{position} (pure phase, no magnitude information).
+  \item The outer factor $F$, determined up to a unimodular constant by
+    $\abs{F} = \abs{f}$ on
+    $\RR$ (boundary values), encodes \emph{content}.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+A bounded analytic function on $\HH$ with $\abs{f(x)} = 1$ a.e.\
+on $\RR$ is inner by definition.
+The function $\theta_\ell(z) = e^{i\omega_\ell z}$ is bounded on $\HH$,
+since $\Im z > 0$ gives $\abs{e^{i\omega_\ell z}} =
+e^{-\omega_\ell \Im z} \leq 1$, and
+$\abs{\theta_\ell(x)} = \abs{e^{i\omega_\ell x}} = 1$ for
+$x \in \RR$.
+
+Multiplication by $\theta$ is an isometry of $H^2(\HH)$,
+so $\theta H^2$ is a closed subspace.  It is invariant under multiplication by
+$e^{isz}$, $s \geq 0$.  The Beurling--Lax theorem~\cite{beurling1949}
+says that every such subspace has this form for some inner function.
+Every nonzero $f \in H^2(\HH)$ factors as an inner function times an
+outer one, uniquely up to a unimodular constant, and the outer factor
+is determined by $\abs{f}$ on~$\RR$.  In general the inner factor
+depends on~$f$.  It is $\theta$ for the signals considered here.
+\end{proof}
+
+\begin{remark}[A reading of the coordinate $\Re(\tau)$]
+\label{cor:rope_x}
+Let $f = \theta F$ be a signal as in \cref{thm:rope_inner}, and put
+$\Omega = \sum_\ell\omega_\ell$.  Then $\theta(x+iy) = e^{i\Omega x}\,e^{-\Omega y}$.  So $x$
+enters the inner factor only through the phase $e^{i\Omega x}$, and $y$ only through the
+damping $e^{-\Omega y}$.  We read $x = \Re(\tau)$ as the variable of the positional
+encoding, and $y = \Im(\tau)$ as the recency.  On the real line $\abs{f} = \abs{F}$.  These
+boundary values determine $F$ up to a constant phase, and so they determine $f$ up to this
+constant and the inner factor.  We read $F$ as the content, and the shadow as the data that
+give the boundary values of $\abs{F}$.  For a signal $\theta F$ the inner factor is RoPE.
+
+Three things are not shown.  That $x$ is position and $F$ is content is a reading and not a
+theorem.  That the signal of a model has the form $\theta F$ with $F$ outer is an
+assumption, which we have neither derived nor measured.  And the theorem gives no modular
+structure.  It uses only that the frequencies $\omega_\ell$ are positive, and not that they
+form a geometric progression.  A single factor $e^{i\omega z}$ with $\omega > 0$ is not
+modular of any real weight~$k$, for any subgroup of finite index in $\mathrm{SL}_2(\ZZ)$
+and any multiplier of absolute value~$1$.  Such a subgroup contains a matrix $\gamma$ with
+lower left entry $c \neq 0$, because the matrices with $c = 0$ form a subgroup of infinite
+index.  As $y \to \infty$ the point $\gamma(iy)$ tends to the real
+line, so $\abs{e^{i\omega\gamma(iy)}}$ tends to~$1$, while
+$\abs{ciy+d}^k\,e^{-\omega y}$ tends to~$0$.  So the question of the main paper, whether
+the geometric frequencies of RoPE lead to modular structure
+(\cite{fitch2026shadow}, Further Open Problems), stays open.
+\end{remark}
+
+\begin{remark}[Connection to the Completion Theorem]
+\label{rem:rope_completion}
+The Completion Theorem (\cref{thm:completion}) operates on the
+imaginary axis ($x = 0$).  There $\theta_\ell(iy) = e^{-\omega_\ell y}$
+is positive, so the inner factor contributes a known damping and no phase.  This is why
+the spectral decomposition of $L_k$ sees content without
+position.  Off
+the imaginary axis ($x \neq 0$) the positional phase appears.  For a signal $\theta F$ it
+is the phase $e^{i\Omega x}$ of the RoPE factor, because the factorization into an inner and
+an outer factor is unique up to a constant.  So there are two structures: the automorphic Laplacian
+on the $y$-axis and the Hardy space factorization on the
+$x$-axis.  They are complementary aspects of the harmonic analysis
+on~$\HH$.
+\end{remark}
+
+
+%% =======================================================================
+\section{Vector-Valued Theory and the Bisection Space}
+\label{sec:vv}
+%% =======================================================================
+
+The main paper takes the attention outputs $a_\ell$ at the token positions~$\ell$ as the
+coefficients of a formal $q$-series $f(\tau) = \sum_\ell a_\ell q^\ell$.  This series cannot be a
+genuine scalar mock modular form, because its modularity defect under the generator~$S$
+contains essential singularities.
+
+One can partially address this by putting a mock modular form and its shadow together into one
+vector.  The matrix that acts on the vector then contains the defect.  It has the form
+$\bigl(\begin{smallmatrix}1&\phi\\0&1\end{smallmatrix}\bigr)$ and sends $(u, v)$ to
+$(u + \phi v, v)$.  So the shadow in the second place is used to correct the mock modular
+form in the first, and the shadow itself is not changed.  The matrix depends on~$\tau$.  So this
+falls short of a true vector-valued modular form.  To get a representation by constant
+matrices one needs the framework of
+Mertens--Raum~\cite{mertensraum2017} (integral weight $k \leq 0$) or
+Knopp--Mawi~\cite{knoppmawi2010} ($k = 3/2$, with an infinite-dimensional module).
+
+\begin{definition}[Mixed-weight vector-valued slash action]
+\label{def:vv_slash}
+For a representation $\rho : \Gamma' \to \mathrm{GL}(p, \CC)$ and
+weight vector $\mathbf{k} = (k_1, \ldots, k_p)$:
+$(F|_{\mathbf{k}}^\rho \gamma)(\tau) =
+D(\gamma, \tau)^{-1}\,\rho(\gamma)^{-1}\,F(\gamma\tau)$,
+where $D(\gamma, \tau) = \mathrm{diag}((c\tau+d)^{k_i})$.
+\end{definition}
+
+\begin{theorem}{Mock packaging: pointwise transformation identity}{mock_packaging}
+Let $f^*$ be a mock modular form of weight $k$ with shadow
+$g \in S_{2-k}(\Gamma')$, and $\mathbf{F} = (f^*, g)^\top$ with
+$\mathbf{k} = (k, 2-k)$.  Define
+\begin{equation}
+  \label{eq:rho_mock}
+  M_g(\gamma, \tau) =
+  \begin{pmatrix}
+    1 & \phi_g(\gamma, \tau) \\
+    0 & 1
+  \end{pmatrix},
+\end{equation}
+where $\phi_g$ is the normalized period function.  Then
+$D(\gamma,\tau)^{-1}\,M_g(\gamma,\tau)^{-1}\,\mathbf{F}(\gamma\tau)
+= \mathbf{F}(\tau)$ for all $\gamma \in \Gamma'$ and all $\tau \in \HH$
+with $g(\gamma\tau) \neq 0$; at a zero of $g$, $\phi_g$ may have a pole.
+\end{theorem}
+
+\begin{proof}
+Bottom row: $(c\tau+d)^{-(2-k)} g(\gamma\tau) = g(\tau)$ by the
+modularity of~$g$.
+
+Top row: let $r_\gamma(\tau) = (c\tau+d)^{-k}f^*(\gamma\tau) - f^*(\tau)$
+denote the modularity defect of~$f^*$.  The function $\phi_g$ is defined so that
+$(c\tau+d)^{-k}\phi_g(\gamma,\tau)\,g(\gamma\tau) = r_\gamma(\tau)$.  So
+$(c\tau+d)^{-k}[f^*(\gamma\tau) - \phi_g \cdot g(\gamma\tau)]
+= f^*(\tau) + r_\gamma - (c\tau+d)^{-k}\phi_g\,g(\gamma\tau)
+= f^*(\tau)$.
+\end{proof}
+
+\begin{remark}[Promoting to a representation]
+\label{rem:not_representation}
+$M_g(\gamma, \tau)$ depends on $\tau$, so $\gamma \mapsto M_g$ is
+not a group representation.  Expanding the period in a monomial basis
+yields a constant-matrix realization
+(Mertens--Raum~\cite{mertensraum2017} for integral $k \leq 0$;
+Knopp--Mawi~\cite{knoppmawi2010} for $k = 3/2$, with an infinite-dimensional module).
+\end{remark}
+
+Suppose the defects of $f^*$ are also the defects of one function $h$ in the coefficient module.
+Then $f^*-h$ is modular, so a change of basis makes the entry in the upper right corner zero.
+In this case the extension is called trivial, and the pair splits into two separate pieces.  The
+next proposition says that this happens only for $g = 0$.
+
+\begin{proposition}{Indecomposability of the extension class}{indecomp}
+The period cocycle defines a non-trivial extension class if and only
+if $g \neq 0$.
+
+For integer $k \leq 0$, this is the Eichler--Shimura isomorphism:
+the extension class lives in $H^1(\Gamma', V_{-k})$, where
+$V_{-k}$ is the space of polynomials of degree $\leq -k$.  For
+$k = 3/2$, the classical polynomial module is trivial
+($V_{-3/2} = 0$), and the statement, for cuspidal $g$, requires the generalized Eichler
+cohomology of Knopp--Mawi~\cite{knoppmawi2010}, who replace the
+polynomial coefficient module with a space of period functions for
+automorphic forms of small weight.  In both cases, the equivalence
+holds: non-trivial shadow $\Leftrightarrow$ non-trivial extension
+class $\Leftrightarrow$ indecomposable cocycle packaging.
+The Eichler--Shimura isomorphism for mock modular forms (the
+precise correspondence between mock modular forms and
+cohomology) is developed by
+Bringmann--Guerzhoy--Kent--Ono~\cite{bgko2013}.
+\end{proposition}
+
+
+\subsection{The Bisection Space}
+\label{sec:bisection}
+
+Suppose the same user has two sessions $A$ and $B$, and neither session can see the other.
+Their completions can still be added.  The \emph{bisection space} is this sum.
+
+\begin{definition}[Bisection Space]
+\label{def:bisection}
+$\shadow_{A\bowtie B}(\tau) = f_A(\tau) + f_B(\tau)
++ c_k\!\int_{-\overline{\tau}}^{i\infty}
+  [\overline{g_A(-\overline{z})} + \overline{g_B(-\overline{z})}]
+  (z+\tau)^{-k}\,dz$.
+\end{definition}
+
+\noindent
+Under which transformations is the sum modular?  It has every symmetry that both summands have.
+For the levels $12$ and $20$ these are the matrices whose lower left entry is divisible by $12$
+and by~$20$, that is, by~$60$.  So the sum is modular for the least common multiple of the
+levels.
+
+\begin{theorem}{Bisection space modularity}{bisection}
+If $\shadow_A$ and $\shadow_B$ are the completions of mock modular forms
+$f_A$ and $f_B$ for $\Gamma_0(N_A)$ and $\Gamma_0(N_B)$, with the same weight
+$k$ and multiplier, then
+$\shadow_{A\bowtie B}$ is a harmonic Maass form of weight $k$ for
+$\Gamma_0(\lcm(N_A, N_B))$.
+\end{theorem}
+
+\begin{proof}
+Harmonicity: $\Delta_k(F_A + F_B) = 0$ by linearity.
+Modularity: for
+$\gamma \in \Gamma_0(N_A) \cap \Gamma_0(N_B) = \Gamma_0(\lcm(N_A,N_B))$,
+$(F_A + F_B)|_k\gamma = F_A + F_B$.
+Growth: at most linear exponential growth at each cusp passes to the sum.
+\end{proof}
+
+The definition is linear: $\shadow_{A\bowtie B}$ is the sum of the two
+completions, with no cross term.  The session-specific information
+enters through $g_A + g_B$.  The theorem gives modularity of level
+$\lcm(N_A,N_B)$.  It does not say that this is the smallest level.  In
+the extreme case $\shadow_B = -\shadow_A$ the sum is zero and has every
+level.
+
+
+
+%% =======================================================================
+\clearpage
+\section{Cusp Geometry and Boundary Mass}
+\label{sec:cusp}
+%% =======================================================================
+
+\subsection{Session Cusp Singularities}
+\label{sec:cusp_sing}
+
+\begin{remark}[Cusp behavior depends on the shadow]
+\label{rem:cusp_growth}
+The period function $\Phi_m$ is an integral of the shadow between two cusps.  Whether
+$\Phi_m(\tau)$ diverges as $\tau \to r \in \QQ$ depends on
+the growth of $g(z)$ near the cusp.  If $g$ is a cusp form, the
+period integral converges.  For $g$ of Eisenstein type, which does not decay at every cusp, it
+may diverge.
+
+In our reading, incomplete shadow injection in a language model leaves a residual of
+Eisenstein type, and this leads to hallucination at session boundaries: the model extrapolates into forgotten context.  The
+shadow injection regularizes these singularities to the extent that
+$g$ is well-approximated.
+\end{remark}
+
+
+
+\subsection{Modular Level and Persona Consistency}
+\label{sec:level}
+
+A form that is modular for all of $\mathrm{SL}_2(\ZZ)$ has level~$1$.  A form of level $N$ is
+modular for the smaller group~$\Gamma_0(N)$.  The modular level $N$ of the
+completed form $F$ bounds the \emph{persona
+consistency} across sessions.  At higher $N$ the form is only invariant
+under a smaller congruence subgroup $\Gamma_0(N)$, so fewer context
+shifts preserve identity.  With a low $N$ (small level, near-full modularity) the persona is stable across arbitrarily
+large context shifts.  This is the ideal.
+
+For language models the bisection theorem (\cref{thm:bisection}) reads as follows.  Merging
+two mutually invisible sessions of levels $N_A$ and $N_B$ guarantees modularity only at level
+$\lcm(N_A, N_B)$, which may be much larger than $N_A$ and~$N_B$.  Cancellation can lower it.
+
+\begin{remark}[Spectral rank and modular level]
+\label{rem:effective_dim}
+This remark proposes a way to measure the level.  For weight $k = 3/2$, the asymptotic
+dimension formula gives
+$\dim S_{3/2}(\Gamma_0(N)) \approx \psi(N)/24$, where
+$\psi(N) = N\prod_{p|N}(1 + 1/p)$ is the Dedekind psi function.  This is an approximation.  The
+exact half-integral-weight formula involves the Kohnen
+plus-space, class number corrections, and multiplier data
+(Cohen--Oesterl\'e~\cite{coenoesterle1977}).  The $O(1)$ error
+can be $\pm 5$ at the small levels below, so the table is
+illustrative rather than exact.
+The count is for the full cusp space.  The part that corresponds to
+weight-$2$ forms under the Shimura correspondence is the orthogonal
+complement of the unary theta series.
+
+Suppose a context shift~$\gamma$ acts on the hidden states by a matrix $I + R_\gamma$
+(\cref{sec:pred_closure}), and the effective rank of~$R_\gamma$ estimates $\dim S_k(\Gamma_0(N))$.  Then one can invert the formula
+and read off a level:
+
+\begin{center}
+\small
+\begin{tabular}{cccc}
+  \toprule
+  If the rank is $r$ & Required $\psi(N)$ & Level $N$ & Verification \\
+  \midrule
+  $5$  & $120$ & $76 = 2^2 \cdot 19$  &
+    $76 \cdot \tfrac{3}{2} \cdot \tfrac{20}{19} = 120$ \\[3pt]
+  $7$--$8$ & $168$--$192$ & $84$--$128$ &
+    $100 \cdot \tfrac{3}{2} \cdot \tfrac{6}{5} = 180$ \\[3pt]
+  $10$ & $240$ & $152 = 2^3 \cdot 19$ &
+    $152 \cdot \tfrac{3}{2} \cdot \tfrac{20}{19} = 240$ \\
+  \bottomrule
+\end{tabular}\\[4pt]
+{\footnotesize Modular level inferred from perturbation rank via
+$\dim S_{3/2}(\Gamma_0(N)) \approx \psi(N)/24$.  Half-integral weight
+requires $4 \mid N$.}
+\end{center}
+
+\noindent This correspondence is testable: extract $R_\gamma$ from
+context-shift experiments, compute its numerical rank, and compare
+with the dimension formula.  The fit needs more tokens than the dimension~$d$, since
+a fit from $n$ tokens has rank at most~$n$.
+\end{remark}
+
+
+
+\subsection{Attention Sinks as Boundary Mass}
+\label{sec:sinks}
+
+The \emph{attention sink} is the disproportionate attention that language models give to the
+initial token~\cite{xiao2023attentionsink}.  In our picture the start of the prompt is the
+boundary $y = Y$.  A new session begins where the history ends, so its first token sits at
+the recent end.  The proposition bounds the error $R$ of \cref{lem:graph_norm} at this
+boundary by a norm of $R$ on the whole interval.
+
+\begin{proposition}{Boundary-trace reduction under shadow injection}{boundary_trace}
+Let $T_Y : H^1(X_{\epsilon,Y}) \to \RR^d$ denote the trace functional
+at the prompt boundary $y = Y$.  By the one-dimensional Sobolev
+embedding $H^1(X_{\epsilon,Y}) \hookrightarrow C(X_{\epsilon,Y})$:
+\[
+  |T_Y(R)| \leq C_{\mathrm{sob}}\,\|R\|_{H^1_{L_k}}
+  \lesssim C_{\mathrm{sob}}\cdot E_\delta,
+\]
+where $E_\delta = \delta^2 + e^{-2\pi Y} + e^{-2\pi/(N\epsilon)}$.
+Improved shadow approximation reduces this bound on the residual at the
+prompt boundary.
+\end{proposition}
+
+\begin{proof}
+This is the standard Sobolev embedding in one dimension: continuous functions on a
+compact interval are bounded by the $H^1$ norm.  The $H^1_{L_k}$ bound
+follows from \cref{lem:graph_norm}, whose constant $Q$ gives
+$\|R\|_{H^1_{L_k}} \leq \sqrt{Q}\,E_\delta$.
+\end{proof}
+
+The constant $C_{\mathrm{sob}}$ can be written down.  The norm is
+$\|u\|^2_{H^1_{L_k}} = \|u\|^2_{L^2_w} + \mathcal{E}[u]$, and for every $y$ in $X_{\epsilon,Y}$ we have
+$|u(Y)| \leq |u(y)| + \int_\epsilon^Y |u'(s)|\,ds$.  Take the mean over~$y$ and use the
+Cauchy--Schwarz inequality with the weights $y^{k-2}$ and $y^k$ of the two parts of the norm.
+This gives
+\[
+  C_{\mathrm{sob}} = \frac{1}{Y-\epsilon}\Bigl(\int_\epsilon^Y y^{2-k}\,dy\Bigr)^{1/2}
+  + \Bigl(\int_\epsilon^Y y^{-k}\,dy\Bigr)^{1/2}.
+\]
+For $k = 3/2$, $\epsilon = 0.01$ and $Y = 1.5$ it is $5.03$.  The constant depends only on $k$, $\epsilon$
+and~$Y$.  On an interval of length at least~$1$ it is at most polynomial in $Y$ and
+$1/\epsilon$.  On a short interval it is large, and no choice of $C_{\mathrm{sob}}$ avoids this:
+for the constant function $u = 1$ the energy is zero, so
+$C_{\mathrm{sob}}^2 \geq \bigl(\int_\epsilon^Y y^{k-2}\,dy\bigr)^{-1}$, which tends to $\infty$ as
+$Y \to \epsilon$.
+
+\begin{remark}[Connection to Eisenstein theory]
+\label{rem:eisenstein}
+On the full noncompact curve $\Gamma_0(N)\backslash\HH$, a modular form is the sum of a cusp
+form and an Eisenstein series,
+$M_k(\Gamma) = S_k(\Gamma) \oplus \mathcal{E}_k(\Gamma)$.  Cusp forms vanish at the cusps.
+Eisenstein series have a nonvanishing constant term.
+
+There is an analogy with the attention sink~\cite{xiao2023attentionsink}.  In one case a
+component does not vanish at the end of the domain, and in the other attention does not
+vanish at the start of the prompt.  Our interval $X_{\epsilon,Y}$ ends at $y = Y$, and the
+cusp lies beyond it.  So here the analogy is a statement about the boundary trace,
+\cref{prop:boundary_trace}: a shadow that is only partly injected leaves a residual at
+$y = Y$.
+\end{remark}
+
+
+
+%% =======================================================================
+%% =======================================================================
+
+
+%% =======================================================================
+\section{Open Problems}
+\label{sec:open}
+%% =======================================================================
+
+The first five subsections say how parts of the theory can be tested on a language model.  The
+sixth asks whether the session shadow can be derived from a theta lift, and the last contains a
+conjecture and further open questions.
+
+\subsection{Coefficient Growth}
+\label{sec:pred_coeff}
+
+How fast do the coefficients of a cusp form grow?  One can bound each coefficient, or one can
+measure their size on average.  These are different statements.
+
+The main paper uses the average.  Its coefficient growth hypothesis (\cite{fitch2026shadow},
+Hypothesis~2.4) says that, if the formal $q$-series behaves like a cusp form of
+weight~$k$, its coefficients grow in mean square at the rate
+$\sum_{\ell \leq X}\|a_\ell\|^2 \sim C\,X^k$ with $C > 0$, that is, with
+root-mean-square exponent $(k-1)/2$.  For a nonzero cusp form~$g$ this is the
+Rankin--Selberg asymptotic~\cite{rankin1939}.  It holds at half-integral weight too,
+because the argument uses only the invariance of $y^k|g|^2$.
+
+The bound for each coefficient is
+$\|a_\ell\| = O(\ell^{(k-1)/2+\varepsilon})$.  At integral weight it is
+Deligne's theorem~\cite{deligne1974}.  At $k = 3/2$ it
+is the conjectural Ramanujan--Petersson bound.  This is stated for forms
+orthogonal to the unary theta series, because the coefficients of these series at
+$\ell = Jm^2$ grow like $\ell^{1/2}$.  By
+Waldspurger~\cite{waldspurger1981} the squarefree coefficients of a form orthogonal to them
+are governed by central $L$-values of quadratic twists.  The
+exponent $13/28$ was proved by Iwaniec~\cite{iwaniec1987} and extended to
+weight $3/2$ by Duke~\cite{duke1988}.
+
+A bound for each coefficient limits the
+coefficients only from above.  The mean-square rate also limits them from below.
+So it can fail, and it determines the weight: if
+$\sum_{\ell \leq X}\|a_\ell\|^2 \sim C\,X^{1+2\alpha}$, a cusp-form reading
+requires $k = 1 + 2\alpha$.
+
+\begin{center}
+\small
+\begin{tabular}{lcc}
+  \toprule
+  Weight $k$ & Required exponent $\alpha$ & Possible with bounded value vectors? \\
+  \midrule
+  $1$   & $0$    & yes \\
+  $3/2$ & $0.25$ & no \\
+  $2$   & $0.50$ & no \\
+  \bottomrule
+\end{tabular}\\[4pt]
+{\footnotesize Weight and mean-square coefficient growth
+$\|a_\ell\| \approx \ell^\alpha$.}
+\end{center}
+
+\noindent Each $a_\ell$ is a convex combination of value vectors, that is, a weighted average
+with weights that are at least zero and sum to one.  So bounded
+value vectors force $\alpha \leq 0$ and rule out every weight $k > 1$
+(\cite{fitch2026shadow}, \S8.2).  Flat growth
+($\alpha \approx 0$) therefore rules out reading the raw $q$-series as a cusp
+form of weight $3/2$ and leaves it as a formal device.  It does not falsify the
+framework, since the shadow-first construction is independent of
+coefficient growth.
+
+
+\subsection{$\mathfrak{sl}_2$ Closure Test}
+\label{sec:pred_closure}
+
+Suppose a context shift $\gamma$ acts on the hidden states by a matrix $P_\gamma = I + R_\gamma$.
+We call $R_\gamma$ the \emph{context-shift perturbation}.  If $R_S$ and $R_T$ belong to a copy of
+the three-dimensional Lie algebra $\mathfrak{sl}_2$, then their commutator
+$[R_S,R_T] = R_SR_T - R_TR_S$ lies in the same three-dimensional space.  We measure how much of
+the commutator lies outside.  Define the closure residual:
+\begin{equation}
+  \label{eq:closure_residual}
+  \eta = \frac{\|(I - \Pi_{\mathcal{R}})[R_S, R_T]\|_F}
+              {\|[R_S, R_T]\|_F},
+\end{equation}
+where $\mathcal{R} = \mathrm{span}\{R_S, R_T, R_{ST}\}$ and $\Pi_{\mathcal{R}}$ is the
+orthogonal projection onto~$\mathcal{R}$.  So $\eta$ is $0$ when the commutator lies in
+$\mathcal{R}$ and $1$ when it is orthogonal to~$\mathcal{R}$.  Random matrices give a value in
+between.
+
+\begin{proposition}{Null baseline}{lie_test}
+Let $R_S$, $R_T$ be independent $d \times d$ matrices with i.i.d.\
+centered Gaussian entries, composed via $P_{ST} = P_S P_T$ with
+$P_\gamma = I + R_\gamma$.  Then $\eta \to \eta_{\mathrm{null}} = 1/\sqrt{2}$ in
+probability as $d \to \infty$.  For exact $\mathfrak{sl}_2$
+structure: $\eta = 0$.
+\end{proposition}
+
+\begin{proof}
+Here $\mathcal{R} = \mathrm{span}\{R_S, R_T, R_SR_T\}$, and $\eta$ does not
+depend on the scales of $R_S$ and $R_T$.  Take
+$\|R_S\|_F^2, \|R_T\|_F^2 \approx 1$, where $\approx$ allows a relative error
+tending to $0$ in probability.  Then $R_SR_T$ and $R_TR_S$ have squared norm
+$\approx 1/d$, and any two of the four have a cosine of size $O(1/d)$, by
+second moments.  So
+$\|[R_S,R_T]\|_F^2 \approx 2/d$, the projection
+captures $\approx 1/d$, and $\eta \approx \sqrt{1 - 1/2} = 1/\sqrt{2}$.
+\end{proof}
+
+\noindent\textbf{Protocol.}  For a language model we take these shifts.  $T$ puts $m = 10$
+neutral tokens in front of the prompt.  $S$ reverses the recency of the injected sessions:
+they get the weights $w_j \propto y_j^{k-2}$ in place of $y_j^{2-k}$.  Fix a layer, and let the
+rows of $H$ and $H_\gamma$ be the hidden states at the same tokens of the same prompts,
+without and with the shift.  Then $P_\gamma$ is the matrix with the smallest error
+$\|H_\gamma - HP_\gamma^\top\|_F$, and $P_{ST} = P_SP_T$.  If $H$ has rank~$d$, a fit of the
+differences $H_\gamma - H$ on~$H$ gives $P_\gamma - I = R_\gamma$ and so the same~$\eta$.
+
+The value $1/\sqrt{2}$ is for full random matrices.  A fit from far fewer tokens than the
+dimension~$d$ gives matrices $P_\gamma$ of low rank, and then $\eta$ falls below $1/\sqrt{2}$
+without any structure.  So use many more tokens than~$d$, and compare with a null: replace
+$H_S$ and $H_T$ by $H$ plus independent noise of the same size, and fit in the same way.
+
+\noindent\textbf{Criteria.}  Strong confirmation: $\eta < 0.3$, and far below the null.
+Suggestive: $\eta$ significantly below the null at early
+layers.  Falsification: $\eta$ equal to the null everywhere.
+
+\noindent\textbf{Result.}  We ran a simpler form without a shadow on Pythia-160m and BLOOM-560m.  It gave no support
+for the closure (\cite{fitch2026shadow}, \S8.3).  The form with injected sessions is still to be done.
+
+
+\subsection{Attention Sink Reduction}
+\label{sec:pred_sink}
+
+\Cref{prop:boundary_trace} and \cref{rem:eisenstein} predict that
+shadow injection at position~0 reduces the boundary-trace residual.  This can be measured as a
+decrease
+in $A^{\mathrm{sink}} = \frac{1}{L}\sum_{\ell=0}^{L-1} A_{\ell,0}$.  Here $A_{\ell,0}$ is the
+attention weight that position~$\ell$ gives to position~$0$, and $L$ is the number of positions.
+
+\noindent\textbf{Protocol.}  Compare $A^{\mathrm{sink}}$ under four
+conditions: (a)~no injection (baseline), (b)~shadow injection,
+(c)~random-vector injection of matched length, (d)~topic-matched
+injection without Petersson weighting.  Confirmation requires shadow
+injection to reduce $A^{\mathrm{sink}}$ significantly more than
+matched-length controls (c) and (d).
+
+\noindent\textbf{Result.}  We ran this comparison once, on Llama-3.2-1B with $20$ prompts, and
+\textbf{the criterion is not met} (\cite{fitch2026shadow}, \S8.4).  The mean attention to the
+first token is $0.633$ without injection, $0.598$ with the shadow, $0.606$ with the random
+control, and $0.595$ with topic-matched text of the same length.  The records of this run do not
+say how the shadow text was made.
+
+
+\subsection{Progressive Resolution Protocol}
+\label{sec:pred_progressive}
+
+\Cref{cor:progressive_resolution} predicts that memory fidelity is a
+progressive spectral scan: the number of resolved modes increases with
+the log-recency span~$L$, at computable thresholds $L_n^*$.  \Cref{tab:fidelity} gives specific
+numerical targets for $k = 3/2$, $\lambda = 0.1$.
+
+\noindent\textbf{Protocol.}  Vary $L$ by controlling the temporal
+depth of injected session history
+($L = \log(Y/\epsilon) = \alpha(t_N - t_1)$).
+At each~$L$, probe the model for (a)~persistent identity features
+(leading mode $\psi_0$), (b)~coarse behavioral patterns ($n = 1$),
+(c)~episodic detail ($n \geq 2$).  Measure reconstruction fidelity
+as the cosine similarity between the model's recall and the
+ground-truth session content, projected onto the eigenmodes $\psi_n$ of
+$T_{\mathrm{PT}}$.  Confirmation requires the
+observed resolution order to match $L_0^* < L_1^* < L_2^* < \cdots$
+with thresholds within a factor of~$2$ of the predicted values.
+
+
+\subsection{Native Attention Representation}
+\label{sec:pred_native}
+
+The matrices in \cref{thm:mock_packaging} depend on~$\tau$.  The next hypothesis asks for
+more: attention itself should transform by constant matrices, which form a representation of the
+group.
+
+\begin{hypothesis}[Intertwining condition]
+\label{hyp:native_rho}
+There exists $\rho_{\mathrm{attn}} : \Gamma' \to
+\mathrm{GL}(2d, \RR)$ with
+$\rho_{\mathrm{attn}}(\gamma) =
+\bigl(\begin{smallmatrix}P_\gamma&\Phi_\gamma\\0&I_d
+\end{smallmatrix}\bigr)$
+such that $(f_{\mathrm{attn}},\, g_{\sess})^\top$ transforms under the
+mixed-weight slash action.  The matrix $P_\gamma$ must satisfy
+\begin{equation}
+  \label{eq:intertwining}
+  P_\gamma\, f_{\mathrm{attn}}(\tau)
+  = (c\tau+d)^{-k}\,f_{\mathrm{attn}}(\gamma\tau)
+  - (c\tau+d)^{2-2k}\,\Phi_\gamma \cdot g_{\sess}(\tau),
+\end{equation}
+and $\gamma \mapsto P_\gamma$ must be a group homomorphism.
+\end{hypothesis}
+
+\noindent\textbf{Protocol.}  Solve for $P_{\gamma_1}$ via
+least-squares from attention outputs before and after a 1-token
+context shift, then test $P_{\gamma_2} \approx P_{\gamma_1}^2$.
+By \cref{thm:mock_packaging}, the mock packaging has
+$P_\gamma = I_d$, so $\|P_{\gamma_1} - I_d\|_F$ measures how far
+the attention mechanism is from being natively mock modular.  This
+connects to the theta-lift question below.  We have not shown that
+$P_\gamma \approx I_d$ gives the embedding space an approximate
+$O(d-2, 2)$ structure.
+
+
+\subsection{Theta-Lift Structure}
+\label{sec:pred_theta}
+
+The Bruinier--Funke theta lift~\cite{bruinier2004} constructs the
+shadow of a weight-$k$ mock modular form from a sum over lattice
+points in a quadratic space of signature~$(p, 2)$, that is, with two negative directions.  Can
+the session shadow $g_{\sess}$ be obtained rigorously in this way?  The signature does not fit.
+The natural quadratic form on session data,
+$Q(\mathbf{h}_j) = \|\mathbf{h}_j\|^2 - y_j^2$, has
+signature~$(d, 1)$, with only one negative direction.  To reach the
+signature~$(p, 2)$ one would need either a second temporal
+coordinate (e.g., session duration alongside recency) or an
+algebraic reduction of the embedding dimension.
+
+This obstacle does not affect the shadow-first construction, which
+is unconditional.  But at present $g_{\sess}$ is a heuristic construction.  To make it a rigorous
+consequence of $\xi_k$-surjectivity, one first has to resolve the signature mismatch.  Only then
+can the Bruinier--Funke lift be used.
+
+\begin{remark}[Weil representation approach to the signature gap]
+\label{rem:weil_approach}
+A potential resolution uses a dual pair $(\mathrm{O}(V'),\, \mathrm{SL}_2)$
+and the Weil representation~\cite{weil1964}, with $V'$ a quadratic
+subspace of the embedding space.  The idea is to choose $V'$ so small that the weight comes out
+right, because the weight is fixed by the dimension.  The Weil representation attached to a
+quadratic space of dimension $n$
+acts on the diagonal torus through $|a|^{n/2}$ times a character, so the
+theta kernel has weight $n/2$.  Weight $3/2$ therefore requires
+$\dim V' = 3$.
+
+A codimension-one restriction of
+$Q(\mathbf{h}) = \|\mathbf{h}\|^2 - y^2$ that keeps the recency
+direction has signature~$(d{-}1, 1)$ and
+gives weight $d/2$, which equals $3/2$ only for $d = 3$.  In general
+the reduction has to be to a three-dimensional subspace on which $Q'$, the restriction of~$Q$, has
+signature~$(2,1)$: two directions of the embedding space together with
+the recency direction.  Up to an overall sign this is the signature
+treated in~\cite{bruinier2004}.  The choice of the two embedding
+directions is additional data that the session geometry does not supply
+canonically.
+
+Now take a lattice $\Lambda' \subset V'$ of rank three on which $Q'$ is
+integer-valued.  The level and character are read off place by place from
+the Weil representation.  Integrality of $Q'$ on $\Lambda'$ gives
+invariance under the upper unipotent subgroup.  The dual lattice fixes the
+depth of invariance under the lower unipotent subgroup.  The diagonal
+torus acts by the cube of the theta multiplier times the quadratic
+character attached to the discriminant of $\Lambda'$.  The theta kernel
+therefore has weight $3/2$ on $\Gamma_0(N')$ with that multiplier, where
+$N'$ is the level of $\Lambda'$: the least positive integer $N$ such that
+$N Q'$ is integer-valued on the dual lattice.  It is divisible by $4$
+because the rank is odd.  Compare~\cite[\S 2]{shimura1973} for the
+positive definite case.  The computation at the finite places is the same.
+
+Whether the resulting theta lift recovers $g_{\sess}$ as a rigorous
+consequence of $\xi_k$-surjectivity remains open.  The main technical
+obstacle is to verify that $\Lambda'$ satisfies the regularity conditions
+of~\cite{bruinier2004}, Definition~4.1.
+\end{remark}
+
+
+\subsection{Further Open Problems}
+
+Let $N_{\max}$ be the largest number of past sessions that can be told apart and recovered
+from a shadow injection of $B$ tokens.  ``Recovered'' needs a threshold, for example that a
+question about the session is answered correctly in at least half of the cases.
+
+\begin{conjecture}[Dimension-Based Memory Capacity]
+\label{conj:spectral}
+$N_{\max} \leq C \cdot B \cdot \dim S_k(\Gamma_0(N))$,
+where $B$ is the token budget, $N$ is the modular level (\cref{sec:level}), and $C$ depends
+only on $k$ and the threshold.
+\end{conjecture}
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Phase transition characterization.}  The partition
+        function
+        $Z^{(\ell)}(\beta) = C_\ell\,\mathrm{Li}_{k_\ell}(e^{-2\pi\beta})$
+        exhibits three regimes: cusp ($k > 1$), marginal
+        ($0 < k < 1$), and Eisenstein ($k < 0$), with the boundaries $k=1$ and
+        $k=0$ between them;
+        see NIST DLMF~\cite{dlmf2024}, \S25.12.11.  Determine whether
+        individual attention heads cluster into these phases.
+
+  \item \textbf{Multi-user shadows.}  Extend to settings where
+        sessions from different users contribute commensurable shadows.
+
+  \item \textbf{RoPE and modular geometry (\emph{open}; a reading of the coordinate
+        $\Re(\tau)$ is in \cref{sec:rope}).}
+        Each RoPE frequency gives an inner function on $\HH$ (\cref{thm:rope_inner}).
+        For a signal $\theta F$ with $F$ outer, the factorization into an inner and an outer
+        factor separates the RoPE factor from~$F$.  We read the first as position and the
+        second as content (\cref{cor:rope_x}).  This is a reading of the coordinate
+        $\Re(\tau)$, and it rests on the assumption that the signal has this form.  The
+        question of the main paper is another one: whether the geometric progression of
+        the RoPE frequencies leads to modular structure.  The theorem uses only that the
+        frequencies are positive, and a single factor $e^{i\omega z}$ is not modular.  So
+        this question is open.
+
+  \item \textbf{Commuting differential operator for $\mathrm{sech}^k$
+        (\emph{resolved}, \cref{rem:functional_calculus}).}
+        Gaillac and Gautier~\cite{gaillac2021} proved that the truncated
+        convolution operator with $\mathrm{sech}$ kernel on a bounded
+        interval commutes with a singular Sturm--Liouville operator.  This
+        extends the Slepian--Landau--Pollak phenomenon from the sinc
+        kernel.  For $k = 1$ it applies directly to~$T_{\mathrm{PT}}$: its
+        eigenfunctions satisfy a known ODE,
+        and spectral decomposition needs a tridiagonal
+        eigenproblem in place of a dense $O(N^3)$ diagonalization.
+        For $0 < k \neq 1$, so also for $k = 3/2$ (the paper's default weight),
+        no differential operator of positive order with smooth coefficients
+        commutes with~$T_{\mathrm{PT}}$.  For order two see also the classification of
+        Grabovsky and Hovsepyan~\cite{grabovsky2021}.
+\end{enumerate}
+
+
+%% =======================================================================
+%% =======================================================================
+
+
+%% =======================================================================
+\appendix
+\section{Working Derivations}
+\label{app:derivations}
+%% =======================================================================
+
+\subsection{Explicit Second Derivative Bound}
+\label{sec:appendix_Fpp}
+
+\begin{lemma}[Second derivative of the Eichler integrand]
+\label{lem:F_second_deriv}
+Let $k \geq 0$, and let $g$ be a cusp form of weight $2-k$ with
+$|g^{(j)}(it)| \leq B_j\,e^{-2\pi t}$ for $j = 0, 1, 2$ and
+$t \in [\epsilon, Y]$.  Then
+$F(t) = \overline{g(it)}\cdot i^{1-k}\cdot(t+y)^{-k}$ satisfies:
+\[
+  \|F''\|_\infty \leq
+  \frac{B_2 + 2k\,B_1\,(\epsilon+y)^{-1}
+    + k(k+1)\,B_0\,(\epsilon+y)^{-2}}{(\epsilon+y)^k}
+  \cdot e^{-2\pi\epsilon},
+\]
+where, for $g = \sum_{n \geq 1} b_n q^n$, one may take
+$B_j = \sum_{n \geq 1} |b_n|(2\pi n)^j\,e^{-2\pi(n-1)\epsilon}$, a
+convergent series.
+\end{lemma}
+
+\begin{proof}
+Write $F = HP$ with $H(t) = \overline{g(it)}$ and
+$P(t) = i^{1-k}(t+y)^{-k}$.  By Leibniz,
+$F'' = H''P + 2H'P' + HP''$.  Bounding each factor on
+$[\epsilon, Y]$, with $(t+y)^{-k} \leq (\epsilon+y)^{-k}$ for $k \geq 0$,
+gives the result.
+
+The bound $|g^{(j)}(it)| \leq B_j\,e^{-2\pi t}$ holds with the given $B_j$, because
+$e^{-2\pi nt} \leq e^{-2\pi t}\,e^{-2\pi(n-1)\epsilon}$ for $n \geq 1$ and $t \geq \epsilon$.
+The series converges.  Step~5 of the proof of \cref{lem:graph_norm} gives
+$|b_n| \leq A\,n$ with a constant~$A$, and this part of it uses only that $g$ is a cusp form and
+that $k \geq 0$.  So the $n$-th term is at most $A\,(2\pi)^j\,n^{j+1}\,e^{-2\pi(n-1)\epsilon}$.
+\end{proof}
+
+
+\subsection{Differentiated Kernel Bounds}
+\label{sec:appendix_diff}
+
+For the graph-norm estimate of \cref{lem:graph_norm} we have to bound
+the trapezoidal quadrature error for the integrands differentiated in~$y$.  By the
+Euler--Maclaurin theorem the second $t$-derivative of the integrand controls the quadrature
+error.  So we need the mixed partials
+$\partial_t^2\,\partial_y^j F$ for $j = 1, 2$.
+
+\begin{lemma}[Differentiated Eichler integrand bounds]
+\label{lem:diff_kernel}
+Under the hypotheses of \cref{lem:F_second_deriv}, the $y$-derivatives
+of $F(t,y) = \overline{g(it)}\cdot i^{1-k}\cdot(t+y)^{-k}$ satisfy:
+\begin{align*}
+  \|\partial_y F\|_\infty
+  &\leq k\,(\epsilon+y)^{-k-1}\,B_0\,e^{-2\pi\epsilon},\\
+  \|\partial_y^2 F\|_\infty
+  &\leq k(k+1)\,(\epsilon+y)^{-k-2}\,B_0\,e^{-2\pi\epsilon},
+\end{align*}
+with $B_0$ as in \cref{lem:F_second_deriv}.
+\end{lemma}
+
+\begin{proof}
+We have $\partial_y(t+y)^{-k} = -k(t+y)^{-k-1}$ and
+$\partial_y^2(t+y)^{-k} = k(k+1)(t+y)^{-k-2}$.  Since $g(it)$ is
+independent of $y$, the Leibniz rule gives
+$\partial_y^j F = \overline{g(it)}\cdot i^{1-k}\cdot
+\partial_y^j(t+y)^{-k}$.  Now bound this on $[\epsilon, Y]$ as in
+\cref{lem:F_second_deriv}.
+\end{proof}
+
+\begin{lemma}[Mixed partial bounds for Euler--Maclaurin]
+\label{lem:mixed_partials}
+Under the hypotheses of \cref{lem:F_second_deriv}, the mixed partials
+$\partial_t^2\,\partial_y^j F(t,y)$ for $j = 0, 1, 2$ satisfy, on
+$[\epsilon, Y]$:
+\begin{align*}
+  \|\partial_t^2 F\|_\infty
+  &\leq \frac{B_2 + 2k\,B_1\,(\epsilon+y)^{-1}
+    + k(k+1)\,B_0\,(\epsilon+y)^{-2}}{(\epsilon+y)^k}
+  \cdot e^{-2\pi\epsilon},\\[4pt]
+  \|\partial_t^2\,\partial_y F\|_\infty
+  &\leq \frac{k\bigl[B_2 + 2(k+1)\,B_1\,(\epsilon+y)^{-1}
+    + (k+1)(k+2)\,B_0\,(\epsilon+y)^{-2}\bigr]}{(\epsilon+y)^{k+1}}
+  \cdot e^{-2\pi\epsilon},\\[4pt]
+  \|\partial_t^2\,\partial_y^2 F\|_\infty
+  &\leq \frac{k(k+1)\bigl[B_2 + 2(k+2)\,B_1\,(\epsilon+y)^{-1}
+    + (k+2)(k+3)\,B_0\,(\epsilon+y)^{-2}\bigr]}{(\epsilon+y)^{k+2}}
+  \cdot e^{-2\pi\epsilon},
+\end{align*}
+with $B_j$ as in \cref{lem:F_second_deriv}.
+\end{lemma}
+
+\begin{proof}
+Write $F = H(t)\,P_j(t,y)$ where $H(t) = \overline{g(it)}$ and
+$P_j(t,y) = i^{1-k}\,\partial_y^j\,(t+y)^{-k}$.  Since
+$\partial_t^m\,\partial_y^j\,(t+y)^{-k}
+= (-1)^{m+j}\,k(k+1)\cdots(k+j+m-1)\,(t+y)^{-k-j-m}$,
+the Leibniz rule $\partial_t^2(H \cdot P_j) = H''P_j + 2H'P_j' + HP_j''$
+together with $|H^{(m)}(t)| \leq B_m\,e^{-2\pi t}$ gives the result
+after bounding $(t+y)^{-k-j-m}$ by $(\epsilon+y)^{-k-j-m}$ on
+$[\epsilon, Y]$.
+\end{proof}
+
+\begin{lemma}[Trapezoidal error for differentiated integrands]
+\label{lem:diff_trap}
+The trapezoidal quadrature errors for $\partial_y^j F$ ($j = 1, 2$)
+satisfy the same $O(\delta^2)$ convergence as \cref{thm:convergence}:
+\[
+  \left|\sum_m \partial_y^j F(y_m, y)\,\Delta y_m^{\mathrm{trap}}
+  - \int \partial_y^j F(t, y)\,dt\right|
+  \leq \frac{Y - \epsilon}{12}\,
+  \|\partial_t^2\,\partial_y^j F\|_\infty\,\delta^2,
+\]
+with the mixed-partial bounds of \cref{lem:mixed_partials}.  The residual $R$ of
+\cref{lem:graph_norm} also has the parts of the integral outside $[\epsilon,Y]$.  Step~3 of its
+proof bounds these parts.  The derivatives $\partial_y^j F$ are written out in the proof of
+\cref{lem:diff_kernel}.  With the relation $L_k R = -y^2 R'' - ky\,R'$ this gives the
+$H^2_{L_k}$ bound of \cref{lem:graph_norm}.
+\end{lemma}
+
+\begin{proof}
+The integral is over $[\epsilon,Y]$, the norm is the supremum over $t$ in this interval, and
+$y > 0$ is fixed.  We prove the estimate for every function $\varphi$ with a continuous second
+derivative on $[\epsilon,Y]$, and then take $\varphi(t) = \partial_y^jF(t,y)$.
+
+Let $\epsilon = y_1 < y_2 < \cdots < y_M = Y$ be the points of the partition and
+$h_j = y_{j+1} - y_j \leq \delta$ its steps.  The weight
+$\Delta y_j^{\mathrm{trap}}$ is $(y_{j+1} - y_{j-1})/2$ at an inner point, and $h_1/2$ and
+$h_{M-1}/2$ at the two ends.  So the sum is the total area of the trapezoids over the steps:
+\[
+  \sum_{j=1}^{M}\varphi(y_j)\,\Delta y_j^{\mathrm{trap}}
+  = \sum_{j=1}^{M-1}\frac{h_j}{2}\bigl(\varphi(y_j) + \varphi(y_{j+1})\bigr).
+\]
+Look first at one step, from $a$ to~$b$.  For example, for $\varphi(t) = t^2$ on $[0,1]$
+the trapezoid has the area $\frac12$ and the integral is $\frac13$, so the error is
+$\frac16$.  In general
+\[
+  \frac{b-a}{2}\bigl(\varphi(a) + \varphi(b)\bigr) - \int_a^b\varphi(t)\,dt
+  = \frac12\int_a^b(t-a)(b-t)\,\varphi''(t)\,dt.
+\]
+To see this, integrate the right side by parts twice.  The function $w(t) = (t-a)(b-t)$
+is zero at both ends, so the first integration gives
+$-\frac12\int_a^bw'(t)\,\varphi'(t)\,dt$.  The second gives
+$-\frac12\bigl[w'\varphi\bigr]_a^b + \frac12\int_a^bw''(t)\,\varphi(t)\,dt$.  Since
+$w'(a) = b-a$, $w'(b) = -(b-a)$ and $w'' = -2$, this is the left side.
+
+On $[a,b]$ we have $w \geq 0$ and $\int_a^bw(t)\,dt = (b-a)^3/6$.  So the error of one step
+is at most $\frac{(b-a)^3}{12}\,\|\varphi''\|_\infty$.  Now add the steps.  Since
+$h_j^3 \leq \delta^2h_j$ and $\sum_jh_j = Y-\epsilon$, the total error is at most
+\[
+  \sum_{j=1}^{M-1}\frac{h_j^3}{12}\,\|\varphi''\|_\infty
+  \leq \frac{Y-\epsilon}{12}\,\|\varphi''\|_\infty\,\delta^2.
+\]
+For $\varphi = \partial_y^jF(\cdot,y)$ this is the claim.  For $\varphi = F(\cdot,y)$ it is
+the estimate on the main interval in the proof of \cref{thm:convergence}.  The steps need
+not be equal.  The proof of \cref{lem:graph_norm} shows how the estimates combine.
+\end{proof}
+
+
+\section{Supplementary Material}
+\label{sec:supplementary}
+
+Further detail (Laplace representation, Szeg\H{o}--Toeplitz asymptotics,
+Fej\'er decomposition) and numerical verification data
+are collected in the companion supplement
+\texttt{01b-supplement.pdf} to reduce the length of this paper.
+The supplement contains no new results.  All theorems are stated in the main text above, each
+with a proof or a reference.
+
+
+\section*{Acknowledgments}
+%% =======================================================================
+
+This paper was developed in close collaboration with Claude
+(Anthropic).  Claude contributed to the spectral analysis, the Robin
+boundary condition derivation,
+and the progressive spectral resolution corollary.  It drafted and
+refined proofs, identified the Euler beta connection between the RKHS
+kernel and the recency operator, and helped shape the paper's
+architecture across multiple revision cycles.  Three instances of
+Claude contributed to the paper series. Two of them worked in parallel on the
+final versions and checked each other's mathematics. The review of December 2026
+still found errors in this paper, and they are corrected here.
+
+The mathematical claims are the author's responsibility.  But the
+thinking that produced them was genuinely collaborative, and it would
+be dishonest to pretend otherwise.
+
+In December 2026 Anthropic's Claude, through Claude Code, reviewed this paper and corrected what
+the review showed to be wrong. It also proved in Lean the statements that the README file in
+\texttt{lean/ClassicalFoundations}, in the repository \href{https://github.com/johnzfitch/lean-proofs}{\texttt{lean-proofs}}, lists as proved. On
+25~December 2026, at the author's request, it rewrote the text to make it simpler to read.
+
+
+%% =======================================================================
+\small
+\bibliographystyle{amsplain}
+\bibliography{shadow_series}
+
+\end{document}

@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the paper."
+title: "Mock Modular Forms and the Geometry of Forgetting: Classical foundations for spectral memory"
+type: software
+authors:
+  - family-names: Fitch
+    given-names: John Zachary
+    email: zack@internetuniverse.org
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0009-0007-7953-1531"
+version: 1.0.0
+date-released: 2026-12-29
+repository-code: "https://github.com/johnzfitch/mock-modular-foundations"
+license:
+  - CC-BY-4.0
+keywords:
+  - "mock modular forms"
+  - "harmonic Maass forms"
+  - "Eichler–Shimura cohomology"
+  - "total positivity"
+  - "spectral memory"
+preferred-citation:
+  type: article
+  title: "Mock Modular Forms and the Geometry of Forgetting: Classical foundations for spectral memory"
+  authors:
+    - family-names: Fitch
+      given-names: John Zachary
+      affiliation: "Independent Researcher"
+      orcid: "https://orcid.org/0009-0007-7953-1531"
+  year: 2026
+  url: "https://github.com/johnzfitch/mock-modular-foundations"

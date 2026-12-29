@@ -1,0 +1,32 @@
+{
+  "title": "Mock Modular Forms and the Geometry of Forgetting: Classical foundations for spectral memory",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "description": "<p>The companion paper compares self-attention with Eichler integration and derives a spectral fidelity hierarchy for cross-session memory reconstruction. The comparison is an analogy. No theorem says that attention is an Eichler integral, or that a context window is a mock modular form. This paper develops the classical number theory behind the comparison, and it proves the exact statements about the function that the memory algorithm reconstructs. For weight k &gt; 1 this function extends to a holomorphic function on the upper half-plane. Its completion by a prescribed shadow is harmonic, and the completion is never modular unless the function is zero.</p><p>A mock modular form is a holomorphic function that in general is not modular, but becomes modular when one adds an integral of a second function, its shadow. The sum is called the Zwegers completion. We prove that the completion is harmonic and that the ξ-operator gives the shadow back up to sign, and we describe in Eichler–Shimura cohomology what the modular transformation law says about the two summands. We derive the formula for the period function, which is the modularity defect at a session boundary, and explain how the defect determines the Petersson norm of the shadow (Haberland’s formula at integer weight, the Knopp–Neururer pairing at real weight).</p><p>We prove that the fidelity hierarchy is strict at every history length, by total positivity of the Eichler kernel. We give the full construction of the shadow-first algorithm: the Petersson weights, the reproducing kernel Hilbert space of the Eichler kernel, and the convergence of the discretized session period integral. We also develop the vector-valued cocycle formulation. It includes the bisection space, in which merging two sessions can raise the level. Classical theorems are quoted with references. Familiarity with modular forms at the level of Bringmann–Folsom–Ono–Rolen (2017) is assumed.</p><p>This record has the paper (PDF and LaTeX source). Lean 4 proofs of results of the paper are in the repository <a href=\"https://github.com/johnzfitch/lean-proofs\">lean-proofs</a>. The paper is licensed CC BY 4.0.</p>",
+  "creators": [
+    {
+      "name": "Fitch, John Zachary",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0007-7953-1531"
+    }
+  ],
+  "version": "v1.0.0",
+  "publication_date": "2026-12-29",
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "mock modular forms",
+    "harmonic Maass forms",
+    "Eichler–Shimura cohomology",
+    "total positivity",
+    "spectral memory"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/johnzfitch/lean-proofs",
+      "relation": "isSupplementedBy",
+      "resource_type": "software"
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{etch-math}
+\setlength{\emergencystretch}{2em}
+
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\lcm}{lcm}
+\newcommand{\HH}{\mathbb{H}}
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\sess}{\mathcal{S}}
+\newcommand{\shadow}{\widehat{F}}
+\newcommand{\maass}{\mathcal{M}}
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\newcommand{\abs}[1]{\lvert #1 \rvert}
+\newcommand{\ip}[2]{\langle #1,\, #2 \rangle}
+
+% unicode-math sets its symbols at \begin{document}, so these have to follow it
+\AtBeginDocument{%
+  \renewcommand{\Im}{\operatorname{Im}}%
+  \renewcommand{\Re}{\operatorname{Re}}%
+}
+
+\hypersetup{
+  pdftitle={Supplementary Material: Alternative Proofs: For Mock Modular Forms and the Geometry of Forgetting},
+  pdfauthor={John Zachary Fitch}}
+
+\begin{document}
+
+\begin{center}
+\estitle{Supplementary Material: Alternative Proofs}\\[4pt]
+\essubtitle{For \emph{Mock Modular Forms and the Geometry of Forgetting}}\\[10pt]
+{\eshead\normalsize John Zachary Fitch}\\[3pt]
+{\footnotesize Independent Researcher \,\textperiodcentered\, \texttt{zack@internetuniverse.org} \,\textperiodcentered\, ORCID \href{https://orcid.org/0009-0007-7953-1531}{0009-0007-7953-1531}}\\[3pt]
+{\eshead\footnotesize March 2026, revised December 2026}
+\end{center}
+
+\esrule
+\begin{abstract}
+\noindent
+This supplement to the companion paper \cite{fitch2026classical} gives a second proof
+that the Eichler kernel is strictly positive definite.  It also says what Szeg\H{o}
+asymptotics give for the order of the fidelities, records the formulas for the Rayleigh
+quotients of the Neumann cosines, and collects the numerical verification data.  It contains no
+new results.
+\end{abstract}
+
+\esrule
+
+\appendix
+
+\section{Alternative Proofs and Supporting Computations}
+\label{sec:appendix_working}
+
+This is a second proof of one theorem of the companion
+paper~\cite{fitch2026classical}, followed by supporting computations.  The numbers of
+theorems, remarks and tables are those of the companion paper.
+
+\subsection{Laplace Representation Proof of Positive Definiteness}
+\label{sec:app_laplace}
+
+Theorem~4.3 says that for $k > 0$ the Eichler kernel $(y+y')^{-k}$ is strictly positive
+definite: for finitely many distinct points $y_i > 0$ and complex numbers~$\alpha_i$, the sum
+$\sum_{i,j} \alpha_i\,\overline{\alpha_j}\,(y_i + y_j)^{-k}$ is never negative, and it is
+zero only when all $\alpha_i$ are zero.
+
+The idea is to write the kernel as an integral of products.  At $k = 1$ the formula is
+$\frac{1}{y+y'} = \int_0^\infty e^{-uy}\,e^{-uy'}\,du$.  With two points the sum is then
+$\int_0^\infty |\alpha_1 e^{-uy_1} + \alpha_2 e^{-uy_2}|^2\,du$, the integral of a square,
+so it cannot be negative.  The companion paper reaches this \emph{Laplace representation}
+through complete monotonicity (cf.\ Berg--Christensen--Ressel~\cite{bcr1984}).  Here we
+compute it directly.
+
+\begin{proof}[Proof of Theorem~4.3 via Laplace representation]
+\textbf{Step 1: Laplace representation.}
+For $s > 0$ the substitution $v = us$ gives
+$\int_0^\infty u^{k-1}\,e^{-us}\,du = \Gamma(k)\,s^{-k}$.  With $s = y + y'$ this is
+\[
+  (y + y')^{-k} = \frac{1}{\Gamma(k)}
+  \int_0^\infty u^{k-1}\,e^{-uy}\,e^{-uy'}\,du.
+\]
+
+\noindent\textbf{Step 2: Positivity.}
+Take the finite sum under the integral.  There it is a square:
+\[
+  \sum_{i,j} \alpha_i\,\overline{\alpha_j}\,(y_i + y_j)^{-k}
+  = \frac{1}{\Gamma(k)}
+  \int_0^\infty u^{k-1}
+  \Bigl|\sum_i \alpha_i\,e^{-uy_i}\Bigr|^2\,du \geq 0.
+\]
+
+\noindent\textbf{Step 3: Strictness.}
+Suppose the sum is zero.  The integrand is never negative, so
+$\phi(u) = \sum_i \alpha_i\,e^{-uy_i} = 0$ for a.e.\ $u > 0$.
+Since $\phi$ is real-analytic, $\phi \equiv 0$.  Order the points so
+that $y_1$ is the smallest.  Multiply $\phi$ by $e^{y_1 u}$ and let $u \to +\infty$.  The
+first term is then $\alpha_1$ and the others tend to~$0$, since $y_i > y_1$.  So
+$\alpha_1 = 0$.  By induction on the number of points, $\alpha_i = 0$ for all~$i$.
+\end{proof}
+
+\section{What Szeg\H{o} Asymptotics Give}
+\label{sec:app_szego}
+
+Theorem~5.13(b) is about $T_{\mathrm{PT}}$, the Eichler kernel operator in the log-uniform
+normalization.  This is the integral operator with kernel $K(t-s)$, where
+$K(u) = (2\cosh(u/2))^{-k}$, on $L^2([a,b],dt)$ with $[a,b] = [\log\epsilon,\log Y]$.  The
+theorem states that at every length $L = b - a$ the eigenvalues
+$\sigma_0 \geq \sigma_1 \geq \cdots$ are simple and, for every regularization $\lambda > 0$, the
+fidelities $F_n = \sigma_n/(\sigma_n+\lambda)$ are strictly ordered.
+The companion paper proves it by total positivity.
+
+Szeg\H{o}--Toeplitz asymptotics give less.  On the whole line, convolution by~$K$ multiplies
+the wave $e^{i\xi t}$ by
+$\hat\sigma(\xi) = \abs{\Gamma(k/2+i\xi)}^2/\Gamma(k)$, the symbol.  The operator
+$T_{\mathrm{PT}}$ is this convolution, truncated to an interval.  For such an operator the
+Szeg\H{o} limit theorem~\cite{grenander_szego1958} says that, as $L \to \infty$, the eigenvalues are distributed like the
+values $\hat\sigma(n\pi/L)$, $n = 0, 1, 2, \dots$.  For example, take $k = 3/2$ and
+compare the first three eigenvalues with the first three values, at two lengths:
+\[
+  \begin{array}{lll}
+    L = 4.605: & \sigma_n = 1.110,\ 0.387,\ 0.101, &
+      \hat\sigma(n\pi/L) = 1.694,\ 0.658,\ 0.113,\\[2pt]
+    L = 100: & \sigma_n = 1.690,\ 1.678,\ 1.659, &
+      \hat\sigma(n\pi/L) = 1.694,\ 1.690,\ 1.678.
+  \end{array}
+\]
+At $L = 100$ the two lists are close.  Since $\hat\sigma$ is strictly decreasing for
+$\xi \geq 0$, the limit theorem explains the ordering and its scale.  But it says nothing about
+neighboring eigenvalues at a fixed~$L$.  In the second row $\sigma_n$ is closer to the value for
+$n+1$ than to the value for~$n$, and the limit does not show this shift.  Two equal eigenvalues
+would not show either.
+
+The fidelity $F_n$ belongs to the normalized eigenfunction $\psi_n$ of~$T_{\mathrm{PT}}$: the
+Wiener filter ${T_{\mathrm{PT}}(T_{\mathrm{PT}}+\lambda)^{-1}}$ multiplies $\psi_n$ by~$F_n$.
+The Neumann cosines $\phi_n(t) = \cos(n\pi(t-a)/L)$ are simpler, but they cannot
+replace the $\psi_n$ in Theorem~5.13(b).  The diagonal of the filter in the normalized cosines,
+$\sum_j F_j\,|\langle\phi_n,\psi_j\rangle|^2/\|\phi_n\|^2$,
+is not monotone in~$n$: at $k = 3/2$, $\lambda = 0.1$, $L = 0.3$ it is
+$5.9\times10^{-6}$ at $n = 2$ and $3.5\times10^{-5}$ at $n = 3$.  The reason is that
+$\phi_3$ has a small part along~$\psi_1$, a fraction $0.0119$ of $\|\phi_3\|^2$, and
+$\phi_2$ has none, by symmetry.  Here $F_1 = 2.95\times10^{-3}$ is much larger than
+$F_2 = 5.5\times10^{-6}$.
+
+\section{Fej\'er Decomposition Details}
+\label{sec:app_fejer}
+
+Theorem~5.13(a) and~(c) use the Rayleigh quotients
+$\bar\sigma(\phi_n) = \langle T_{\mathrm{PT}}\phi_n,\phi_n\rangle/\|\phi_n\|^2$ of the
+cosines.  The numerator is a double integral over $\tau$ and~$\sigma$.  The kernel depends
+only on $u = \tau - \sigma$, so one of the two integrals can be done by hand.  For this we
+write the product of two cosines as a sum:
+$\phi_n(\tau)\phi_n(\sigma)
+= \tfrac{1}{2}[\cos\frac{n\pi(\tau-\sigma)}{L}
++ \cos\frac{n\pi(\tau+\sigma-2a)}{L}]$.
+The first cosine gives the term~$I_1$, the second~$I_2$.
+
+The Rayleigh quotient is
+$\bar\sigma(\phi_n) = (I_1(n) + I_2(n))/(2\|\phi_n\|^2)$, where:
+\begin{align*}
+  I_1(n) &= 2\int_0^L K(u)\cos\!\tfrac{n\pi u}{L}(L-u)\,du
+  \quad\text{(Fej\'er form)},\\[4pt]
+  I_2(n) &= -\frac{2L}{n\pi}\int_0^L K(u)
+  \sin\!\tfrac{n\pi u}{L}\,du
+  \quad\text{for } n \geq 1,\\[4pt]
+  I_2(0) &= I_1(0).
+\end{align*}
+To compare $\phi_0$ with $\phi_1$, subtract the two quotients.  Since $\|\phi_0\|^2 = L$ and
+$\|\phi_1\|^2 = L/2$, this gives
+\[
+  \bar\sigma(\phi_0) - \bar\sigma(\phi_1)
+  = \frac{2}{L}\int_0^L K(u)D(u)\,du, \qquad
+  D(u) = (L-u)\bigl(1 - \cos\tfrac{\pi u}{L}\bigr)
+  + \tfrac{L}{\pi}\sin\tfrac{\pi u}{L}.
+\]
+On $(0,L)$ we have $L-u > 0$, and $1 - \cos\theta > 0$ and $\sin\theta > 0$ for
+$\theta = \pi u/L \in (0,\pi)$, so $D(u) > 0$.  Since $K > 0$ as well, the difference is
+positive: $\bar\sigma(\phi_0) > \bar\sigma(\phi_1)$.
+This holds for all $k > 0$ and $0 < \epsilon < Y$, with no other condition.  At $k = 3/2$
+and $L = 4.605$ the two quotients are $1.09$ and $0.39$.
+
+\section{Numerical Verification}
+\label{sec:app_numerical}
+
+\noindent\textbf{Spectral gap.}
+The recency operator~$L_k$ measures how fast a function of the recency changes.  Its lowest
+eigenvalue is $\lambda_0 = 0$, and for $n \geq 1$ the exact formula is
+$\lambda_n = (k\!-\!1)^2\!/4 + (n\pi/L)^2$ (Remark~5.8).  Take
+$k = 3/2$, $\epsilon = 0.01$, $Y = 1$, so
+$L = \log(Y/\epsilon) = \log 100 \approx 4.605$.  The gap above $\lambda_0$ is
+$\lambda_1 = \tfrac{1}{16} + (\pi/L)^2 \approx 0.528$, and
+$\lambda_2 \approx 1.924$, $\lambda_3 \approx 4.251$.  As $\epsilon \to 0$ and
+$L \to \infty$, the $\lambda_n$ with $n \geq 1$ decrease toward
+$(k\!-\!1)^2\!/4 = 1/16$.
+
+\medskip
+\noindent\textbf{Eigenvector overlaps.}
+The overlap of two functions of norm one is $1$ if they are equal up to sign, and $0$ if they
+are orthogonal.  For $L = 4.6$ and $k = 3/2$, the overlaps
+$|\langle\phi_n,\psi_n\rangle|$ of the normalized cosines with the
+eigenfunctions of $T_{\mathrm{PT}}$ are $0.991$, $0.998$, $0.990$,
+$0.985$ and $0.960$ for $n = 0,\dots,4$.  For long histories they fall
+as $L$ grows: for $n = 0$, to $0.912$ at $L = 100$.
+
+\medskip
+\noindent\textbf{Fidelity table.}
+Table~1 of the companion paper is the progressive scan at $k = 3/2$, $\lambda = 0.1$: the
+fidelities of the first four modes at four lengths~$L$.  Its entries are
+$\sigma_n/(\sigma_n+\lambda)$ with $\sigma_n$ the eigenvalues of $T_{\mathrm{PT}}$.  At
+$L = \log 100 \approx 4.61$ the eigenvalue $\sigma_0 \approx 1.110$ gives
+$F_0 \approx 1.110/1.210 \approx 0.92$.  The eigenvalues were computed by Gauss--Legendre
+discretization of the kernel.
+
+
+%% =======================================================================
+
+\section*{The use of AI}
+
+Large language models were used in the work on this paper. In December 2026 Anthropic's Claude,
+through Claude Code, reviewed this paper and corrected what the review showed to be wrong. It
+also proved in Lean the statements that the README file in \texttt{lean/ClassicalFoundations},
+in the repository \href{https://github.com/johnzfitch/lean-proofs}{\texttt{lean-proofs}}, lists as proved. On 25~December 2026, at my request, it rewrote
+the text to make it simpler to read. Responsibility for the content, and for any error that
+remains, is mine.
+
+\small
+\bibliographystyle{amsplain}
+\bibliography{shadow_series}
+
+\end{document}
